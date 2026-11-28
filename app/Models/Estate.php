@@ -15,6 +15,7 @@ class Estate extends Model
         'account_name',
         'bank',
         'bank_id',
+        'marketer_id',
         'title',
         'address',
         'state',
@@ -42,6 +43,11 @@ class Estate extends Model
     public function bank()
     {
         return $this->belongsTo(Bank::class);
+    }
+
+    public function marketer()
+    {
+        return $this->belongsTo(Marketer::class);
     }
 
     public function meter()
