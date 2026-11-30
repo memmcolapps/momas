@@ -109,6 +109,37 @@ class Meter extends Model
     }
 
     /**
+     * Limit the query to meters with no successful credit token (vend)
+     * within the given date range.
+     *
+     * When no dates are supplied, meters that have never vended are returned.
+     * When dates are supplied, meters with no completed vend in that period
+     * are returned.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  string|null  $from
+     * @param  string|null  $to
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeNotVended($query, $from = null, $to = null)
+    {
+        return $query->whereNotExists(function ($sub) use ($from, $to) {
+            $sub->select(DB::raw(1))
+                ->from('credit_tokens')
+                ->whereColumn('credit_tokens.meterNo', 'meters.meterNo')
+                ->where('credit_tokens.status', 2);
+
+            if ($from && $to) {
+                $sub->whereBetween('credit_tokens.created_at', [$from . ' 00:00:00', $to . ' 23:59:59']);
+            } elseif ($from) {
+                $sub->where('credit_tokens.created_at', '>=', $from . ' 00:00:00');
+            } elseif ($to) {
+                $sub->where('credit_tokens.created_at', '<=', $to . ' 23:59:59');
+            }
+        });
+    }
+
+    /**
      * The maximum amount, in Naira, allowed for an emergency token on
      * this meter, taken from the meter's estate.
      *
