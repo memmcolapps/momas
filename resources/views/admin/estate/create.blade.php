@@ -99,6 +99,18 @@
 
                                 </div>
 
+                                <div class="col-xl-3 col-sm-12">
+                                    <label class="my-2">Marketer</label>
+                                    <select name="marketer_id" class="form-control">
+                                        <option value="">--Select Marketer--</option>
+                                        @foreach($marketers as $marketer)
+                                            <option value="{{$marketer->id}}" @if(old('marketer_id') == $marketer->id) selected @endif>
+                                                {{$marketer->first_name}} {{$marketer->last_name}}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
 
 
                             </div>

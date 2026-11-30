@@ -145,6 +145,13 @@
                         </li>
 
                         <li>
+                            <a class='tp-link' href="/admin/marketer">
+                                <i data-feather="briefcase"></i>
+                                <span> Marketers </span>
+                            </a>
+                        </li>
+
+                        <li>
                             <a class='tp-link' href="/admin/transformer-list">
                                 <i data-feather="box"></i>
                                 <span> Transformer </span>

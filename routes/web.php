@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\CustomerImportController;
 use App\Http\Controllers\Admin\DashboardContoller;
 use App\Http\Controllers\Admin\EstateController;
 use App\Http\Controllers\Admin\ExportControler;
+use App\Http\Controllers\Admin\MarketerController;
 use App\Http\Controllers\Admin\MeterImportController;
 use App\Http\Controllers\Admin\TariffController;
 use App\Http\Controllers\Admin\TokenController;
@@ -225,6 +226,16 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'blockaccess', 'prev
     Route::get('beneficiary-delete', [BeneficiaryController::class, 'beneficiary_delete']);
     Route::get('beneficiary-activate', [BeneficiaryController::class, 'beneficiary_activate']);
     Route::get('beneficiary-deactivate', [BeneficiaryController::class, 'beneficiary_deactivate']);
+
+    //Marketers
+    Route::get('marketer', [MarketerController::class, 'index']);
+    Route::get('new-marketer', [MarketerController::class, 'create']);
+    Route::post('marketer-store', [MarketerController::class, 'store']);
+    Route::get('view-marketer', [MarketerController::class, 'fetch']);
+    Route::post('marketer-update', [MarketerController::class, 'update']);
+    Route::get('marketer-delete', [MarketerController::class, 'delete']);
+    Route::post('marketer-attach-estate', [MarketerController::class, 'attachToEstate']);
+    Route::post('marketer-detach-estate', [MarketerController::class, 'detachFromEstate']);
 
 
 
