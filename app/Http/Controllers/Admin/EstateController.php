@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Estate;
 use App\Models\EstateModFeature;
 use App\Models\Logger;
+use App\Models\Marketer;
 use App\Models\Meter;
 use App\Models\ModFeature;
 use App\Models\Setting;
@@ -50,6 +51,8 @@ class EstateController extends Controller
         ])
             ->get();
 
+        $data['marketers'] = Marketer::orderBy('first_name')->orderBy('last_name')->get();
+
         return view('admin/estate/create', $data);
     }
 
@@ -59,6 +62,10 @@ class EstateController extends Controller
         if ($request->charge_fee_flat != null && $request->charge_fee_percent != null) {
             return back()->with('error', 'Enter only one charge fee');
         }
+
+        $request->validate([
+            'marketer_id' => 'nullable|integer|exists:marketers,id',
+        ]);
 
         if ($request->account_number != null) {
 
@@ -114,7 +121,10 @@ class EstateController extends Controller
         $org->ptype = $request->ptype;
         $org->status = 2;
         $org->admin_fee = $request->estate_admin_fee;
+        $org->marketer_id = $request->marketer_id ?: null;
         $org->save();
+
+        $this->refreshMarketerEstateCount($org->marketer_id);
 
         Audit::action('estate.created', $org);
 
@@ -188,6 +198,8 @@ class EstateController extends Controller
                 ])
                 ->get();
 
+            $data['marketers'] = Marketer::orderBy('first_name')->orderBy('last_name')->get();
+
         } elseif (Auth::user()->role == 1) {
 
         } elseif (Auth::user()->role == 2) {
@@ -225,6 +237,10 @@ class EstateController extends Controller
             return back()->with('error', 'Enter only one charge fee');
         }
 
+        $request->validate([
+            'marketer_id' => 'nullable|integer|exists:marketers,id',
+        ]);
+
         $auth_user = Auth::user();
         $estate = Estate::firstWhere('id', $request->id);
         $old_data = $estate ? clone $estate : null;
@@ -232,6 +248,8 @@ class EstateController extends Controller
         if (! $old_data) {
             return back()->with('error', 'Error: Invalid estate_id');
         }
+
+        $old_marketer_id = $estate->marketer_id;
 
         $bank_id = $old_data->bank_id;
         if ($request->filled('bank')) {
@@ -261,7 +279,11 @@ class EstateController extends Controller
             'serial_no' => $request->serial_no,
             'admin_fee' => $request->estate_admin_fee,
             'estate_meter_vending_type' => $request->estate_meter_vending_type ?? 1,
+            'marketer_id' => $request->has('marketer_id') ? ($request->marketer_id ?: null) : $estate->marketer_id,
         ]);
+
+        $this->refreshMarketerEstateCount($old_marketer_id);
+        $this->refreshMarketerEstateCount($estate->marketer_id);
 
         Logger::info("User {$auth_user->id}  updates estate info", [
             'old_data' => $old_data,
@@ -278,11 +300,26 @@ class EstateController extends Controller
         $estate = Estate::find($request->id);
 
         if ($estate) {
+            $marketer_id = $estate->marketer_id;
             $estate->delete();
+            $this->refreshMarketerEstateCount($marketer_id);
             Audit::action('estate.deleted', $estate);
         }
 
         return redirect('admin/estate')->with('message', 'Estate deleted successfully');
+    }
+
+    private function refreshMarketerEstateCount(?int $marketerId): void
+    {
+        if (! $marketerId) {
+            return;
+        }
+
+        $marketer = Marketer::find($marketerId);
+
+        if ($marketer) {
+            $marketer->update(['no_of_estate' => $marketer->estates()->count()]);
+        }
     }
 
     public function estate_update_tariff(request $request)

@@ -300,6 +300,18 @@
                                     </div>
 
                                     <div class="col-3">
+                                        <label class="my-2">Marketer</label>
+                                        <select name="marketer_id" class="form-control">
+                                            <option value="">No Marketer</option>
+                                            @foreach($marketers as $marketer)
+                                                <option value="{{$marketer->id}}" @if(old('marketer_id', $org->marketer_id) == $marketer->id) selected @endif>
+                                                    {{$marketer->first_name}} {{$marketer->last_name}}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="col-3">
                                         <label class="my-2">Status</label>
                                         <select type="text" name="status" class="form-control" required>
                                             <option value="2">Activate</option>
