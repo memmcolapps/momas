@@ -2174,4 +2174,117 @@ class MeterController extends Controller
         return view('admin/report/meter-transaction-report', $data);
     }
 
+    private function baseNotVendedMetersQuery($from = null, $to = null)
+    {
+        $query = Meter::with([
+                'user:id,first_name,last_name,email,phone,estate_id,estate_name,status,created_at',
+                'estate:id,title',
+            ])
+            ->whereNotNull('user_id')
+            ->whereNotNull('meterNo')
+            ->whereHas('user', fn ($q) => $q->where('role', 2))
+            ->notVended($from, $to);
+
+        if (Auth::user()->role == 3) {
+            $query->where('meters.estate_id', Auth::user()->estate_id);
+        }
+
+        return $query;
+    }
+
+    private function notVendedSummary($query)
+    {
+        return [
+            'total_meters' => (clone $query)->count(),
+            'total_customers' => (clone $query)->distinct()->count('user_id'),
+            'total_estates' => (clone $query)->distinct()->count('estate_id'),
+        ];
+    }
+
+    public function non_vended_customers_report(request $request)
+    {
+        if (!in_array(Auth::user()->role, [0, 3])) {
+            abort(403);
+        }
+
+        $query = $this->baseNotVendedMetersQuery();
+
+        $data = $this->notVendedSummary($query);
+        $data['from_date'] = null;
+        $data['to_date'] = null;
+        $data['meterNo'] = null;
+        $data['estate_id'] = null;
+        $data['meters'] = $query->orderBy('meterNo')->paginate(20);
+        $data['estate'] = Estate::where('status', 2)->get(['id', 'title']);
+
+        return view('admin/report/customers-not-vended-report', $data);
+    }
+
+    public function search_non_vended_customers_report(Request $request)
+    {
+        if (!in_array(Auth::user()->role, [0, 3])) {
+            abort(403);
+        }
+
+        $search = $request->search;
+
+        $query = $this->baseNotVendedMetersQuery();
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('meterNo', 'like', '%' . $search . '%')
+                    ->orWhereHas('user', function ($q) use ($search) {
+                        $q->where('first_name', 'like', '%' . $search . '%')
+                            ->orWhere('last_name', 'like', '%' . $search . '%')
+                            ->orWhere('email', 'like', '%' . $search . '%')
+                            ->orWhere('phone', 'like', '%' . $search . '%');
+                    });
+            });
+        }
+
+        $data = $this->notVendedSummary($query);
+        $data['from_date'] = null;
+        $data['to_date'] = null;
+        $data['meterNo'] = null;
+        $data['estate_id'] = null;
+        $data['meters'] = $query->orderBy('meterNo')->paginate(20)->withQueryString();
+        $data['estate'] = Estate::where('status', 2)->get(['id', 'title']);
+
+        return view('admin/report/customers-not-vended-report', $data);
+    }
+
+    public function search_non_vended_customers(Request $request)
+    {
+        if (!in_array(Auth::user()->role, [0, 3])) {
+            return back()->with('error', 'Unauthorized access');
+        }
+
+        $meterNo = $request->meter_no;
+        $startofday = $request->from;
+        $endofday = $request->to;
+        $estateId = $request->estate_id;
+
+        $query = $this->baseNotVendedMetersQuery($startofday, $endofday);
+
+        if (Auth::user()->role == 0 && $estateId) {
+            $query->where('meters.estate_id', $estateId);
+        }
+
+        if ($meterNo) {
+            $query->where('meterNo', 'LIKE', '%' . $meterNo . '%');
+        }
+
+        $data = $this->notVendedSummary($query);
+        $data['meters'] = $query->orderBy('meterNo')
+            ->paginate(50)
+            ->withQueryString();
+        $data['from_date'] = $startofday;
+        $data['to_date'] = $endofday;
+        $data['meterNo'] = $meterNo;
+        $data['estate_id'] = $estateId;
+        $data['estate'] = Estate::where('status', 2)->get(['id', 'title']);
+
+        return view('admin/report/customers-not-vended-report', $data);
+    }
+
 }

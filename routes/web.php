@@ -372,6 +372,10 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'blockaccess', 'prev
     Route::get('report-meters', [MeterController::class, 'meter_report']);
     Route::get('meter-transaction-report', [MeterController::class, 'meter_transaction_report']);
     Route::get('export-metertransactions', [ExportControler::class, 'exportmetertransactions']);
+    Route::get('non-vended-customers-report', [MeterController::class, 'non_vended_customers_report']);
+    Route::get('search-non-vended-customers-report', [MeterController::class, 'search_non_vended_customers_report']);
+    Route::post('search-non-vended-customers', [MeterController::class, 'search_non_vended_customers']);
+    Route::get('export-non-vended-customers', [ExportControler::class, 'exportnonvendedcustomers']);
     Route::get('export-transactions', [ExportControler::class, 'exporttransactions']);
     Route::get('export-meters', [ExportControler::class, 'exportmeters'])->name('export.meters');
     Route::get('bulk-upload-preview', [MeterImportController::class, 'bulk_upload_preview']);
