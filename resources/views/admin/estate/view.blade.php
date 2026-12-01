@@ -541,6 +541,20 @@
                                     </div>
 
                                     <div class="col-xl-4 col-sm-12">
+                                        <label class="my-2">Maximum Vend Per Transaction</label>
+                                        <div class="form-check form-switch mt-2">
+                                            <input type="hidden" name="maximum_vend_per_transaction" value="0">
+                                            <input class="form-check-input" type="checkbox" role="switch"
+                                                   name="maximum_vend_per_transaction" value="1"
+                                                   id="maxVendPerTrxSwitch"
+                                                   data-bs-toggle="tooltip" data-bs-placement="top"
+                                                   title="When turned off, maximum vend is the estate maximum minus this month's completed vends"
+                                                   {{ $org->maximum_vend_per_transaction ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="maxVendPerTrxSwitch">Enabled</label>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-xl-4 col-sm-12">
                                         <label class="my-2">Emergency Token Max</label>
                                         <input type="number" step="1" min="1" name="emergency_token_max"
                                                value="{{ $org->emergency_token_max ?? 10000 }}"

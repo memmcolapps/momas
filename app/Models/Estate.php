@@ -24,6 +24,7 @@ class Estate extends Model
         'max_pur',
         'fee_accumulation_period',
         'minimum_vend_per_transaction',
+        'maximum_vend_per_transaction',
         'estate_meter_vending_type',
         'transaction_fee_type',
         'transaction_fee',
@@ -127,6 +128,7 @@ class Estate extends Model
     protected $casts = [
         'status' => 'integer',
         'minimum_vend_per_transaction' => 'boolean',
+        'maximum_vend_per_transaction' => 'boolean',
         'estate_meter_vending_type' => 'integer',
         'transaction_fee' => 'decimal:2',
         'postpaid_clear_balance' => 'decimal:2',
@@ -148,6 +150,22 @@ class Estate extends Model
         }
 
         return $min_pur;
+    }
+
+    public function getUserMaxPur($user_id)
+    {
+        $max_pur = $this->max_pur;
+
+        if (! $this->maximum_vend_per_transaction) {
+            $monthly_vended = Transaction::where('user_id', $user_id)
+                ->whereBetween('created_at', [now()->startOfMonth(), now()->endOfMonth()])
+                ->where('status', 2)
+                ->sum('amount');
+
+            $max_pur = max(0, (float) $max_pur - (float) $monthly_vended);
+        }
+
+        return $max_pur;
     }
 
     public function getBank() {
