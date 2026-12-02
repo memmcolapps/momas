@@ -155,28 +155,57 @@ class RegisterController extends Controller
 
             $usr = get_user($request->email, $request->meterNo);
 
-            if ($usr) {
+            if (! $usr) {
 
+                Logger::warning('Password reset requested for unknown user', [
+                    'email' => $request->email,
+                    'meterNo' => $request->meterNo,
+                ]);
+
+                return StandardResponse::error(404, 'User not found', []);
+            }
+
+            $token = null;
+
+            try {
                 $otp = generate_otp();
                 $email = $usr->email;
                 $otp_hash = hash('sha256', $otp);
 
-                SecretToken::create([
+                $token = SecretToken::create([
                     'user_id' => $usr->id,
                     'token_hash' => $otp_hash,
                     'expires_at' => Carbon::now()->addHours(2),
                     'type' => SecretTokenType::OTP,
                 ]);
 
-                $user = send_email_reset($email, $otp);
-            }
+                send_email_reset($email, $otp);
 
-            if ($user == 0) {
+                Logger::info('Password reset OTP sent', [
+                    'user_id' => $usr->id,
+                    'email' => $email,
+                    'identifier' => $request->email ? 'email' : 'meterNo',
+                ]);
+
                 $message = "OTP Code has been sent successfully to $email";
                 return success($message);
+            } catch (Exception $e) {
+                $token?->delete();
+
+                Logger::error('Password reset OTP failed', [
+                    'user_id' => $usr->id,
+                    'email' => $usr->email,
+                    'identifier' => $request->email ? 'email' : 'meterNo',
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString(),
+                ]);
+
+                return StandardResponse::error(500, 'An error occurred while sending OTP', [], [
+                    'error' => $e->getMessage(),
+                    'line' => $e->getLine(),
+                    'file' => $e->getFile(),
+                ]);
             }
-
-
         }
 
 
