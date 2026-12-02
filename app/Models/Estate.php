@@ -30,6 +30,7 @@ class Estate extends Model
         'transaction_fee',
         'postpaid_clear_balance',
         'emergency_token_max',
+        'access_token_ttl',
         'created_at',
         'updated_at',
     ];
@@ -133,6 +134,7 @@ class Estate extends Model
         'transaction_fee' => 'decimal:2',
         'postpaid_clear_balance' => 'decimal:2',
         'emergency_token_max' => 'integer',
+        'access_token_ttl' => 'integer',
     ];
 
     public function getUserMinPur($user_id)
