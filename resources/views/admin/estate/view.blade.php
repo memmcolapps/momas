@@ -387,6 +387,13 @@
                                         <input type="number" value="{{$org->admin_fee}}" name="estate_admin_fee"  class="form-control" >
                                     </div>
 
+                                    <div class="col-xl-3 col-sm-12">
+                                        <label class="my-2">Access Token TTL (Hours)</label>
+                                        <input type="number" step="1" min="1" name="access_token_ttl"
+                                               value="{{ $org->access_token_ttl ?? 24 }}"
+                                               class="form-control" required>
+                                    </div>
+
 
                                 </div>
 

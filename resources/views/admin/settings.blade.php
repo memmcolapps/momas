@@ -926,13 +926,20 @@
 
                                                 </div>
 
+                                                <div class="col-xl-3 col-sm-12">
+                                                    <label class="my-2">Access Token TTL (Hours)</label>
+                                                    <input type="number" step="1" min="1" name="access_token_ttl"
+                                                           value="{{ $org->access_token_ttl ?? 24 }}"
+                                                           class="form-control" required>
+                                                </div>
+
                                             </div>
 
 {{--                                            <hr class="col-xl-4 col-sm-12">--}}
 
-{{--                                            <button type="submit" class=" d-flex btn btn-primary">--}}
-{{--                                                Update Info--}}
-{{--                                            </button>--}}
+                                            <button type="submit" class="d-flex btn btn-primary my-4">
+                                                Update Info
+                                            </button>
 
 
                                         </form>
