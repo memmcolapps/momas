@@ -93,7 +93,9 @@ class LoggedIssueController extends Controller
             ? Meter::latest()->take(100)->get()
             : Meter::where('estate_id', $estateId)->get();
 
-        $estates = $isSuperAdmin ? Estate::all() : collect([$user->estate]);
+        $estates = $isSuperAdmin
+            ? Estate::all()
+            : ($user->estate ? collect([$user->estate]) : collect());
 
         return view('admin.estate.issues.index', compact(
             'issues',
@@ -330,7 +332,9 @@ class LoggedIssueController extends Controller
         ];
 
         $issues = $query->latest('resolved_at')->paginate(20)->withQueryString();
-        $estates = $isSuperAdmin ? Estate::all() : collect([$user->estate]);
+        $estates = $isSuperAdmin
+            ? Estate::all()
+            : ($user->estate ? collect([$user->estate]) : collect());
 
         return view('admin.estate.issues.resolved', compact(
             'issues',

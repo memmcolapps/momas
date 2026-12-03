@@ -127,7 +127,7 @@ class User extends Authenticatable
 
     public function estate()
     {
-        return $this->hasMany(Estate::class);
+        return $this->belongsTo(Estate::class, 'estate_id');
     }
 
 
