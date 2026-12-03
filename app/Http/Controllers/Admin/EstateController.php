@@ -294,7 +294,9 @@ class EstateController extends Controller
 
         Audit::action('estate.updated', $estate);
 
-        return redirect('admin/estate')->with('message', 'Estate updated successfully');
+        $redirectTo = $auth_user->isEstateAdmin() ? 'admin/settings' : 'admin/estate';
+
+        return redirect($redirectTo)->with('message', 'Estate updated successfully');
     }
 
     public function estate_delete(request $request)
