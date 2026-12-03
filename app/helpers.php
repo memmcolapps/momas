@@ -580,7 +580,7 @@ if (!function_exists('send_token_email')) {
 
 if (!function_exists('generate_token')) {
 
-    function generate_token($user_id, $visitor, $email, $valid_date, $estate_id)
+    function generate_token($user_id, $visitor, $email, $valid_date, $estate_id, $expires_at = null)
     {
 
         $usr = User::where('id', Auth::id())->first();
@@ -593,6 +593,7 @@ if (!function_exists('generate_token')) {
         $tok->email = $email ?? Auth::user()->email;
         $tok->address = $usr->address . " " . $usr->city . " " . $usr->state;
         $tok->valid_date = $valid_date;
+        $tok->expires_at = $expires_at;
 
         $tok->save();
 
