@@ -173,7 +173,7 @@ class MeterController extends Controller
         }
 
         $min_pur = Estate::where('id', $get_user_estate_id)->first()->min_pur ?? null;
-        $max_pur = Estate::where('id', $get_user_estate_id)->first()->max_pur ?? null;
+        $max_pur = $estate ? $estate->getUserMaxPur($user->id) : null;
 
         if (! $estate->minimum_vend_per_transaction) {
             $existing_month_transaction = Transaction::where('user_id', $user->id)
@@ -294,7 +294,7 @@ class MeterController extends Controller
         $estate = Estate::where('id', $request->estateId)->first();
 
         $min_pur = Estate::where('id', $request->estateId)->first()->min_pur ?? null;
-        $max_pur = Estate::where('id', $request->estateId)->first()->max_pur ?? null;
+        $max_pur = $estate ? $estate->getUserMaxPur($user->id) : null;
 
         if ($estate && ! $estate->minimum_vend_per_transaction) {
             $existing_month_transaction = Transaction::where('user_id', $user->id)
