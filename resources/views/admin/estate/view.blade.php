@@ -334,10 +334,10 @@
                                            @elseif($org->ptype == 1){{-- <option value="1">APP Only</option> --}}
                                             <option value="2">Web Only</option>
                                             <option value="3">App & Web</option>
-                                            @elseif($org->ptype == 2)<option value="2">Web Only</option>
+                                            @elseif($org->ptype == 2)<option value="2" @selected($org->ptype == 2)>Web Only</option>
                                             {{-- <option value="1">App Only</option> --}}
                                             <option value="3">App & Web</option>
-                                            @elseif($org->ptype == 3)<option value="3">App & Web</option>
+                                            @elseif($org->ptype == 3)<option value="3" @selected($org->ptype == 3)>App & Web</option>
                                             {{-- <option value="1">App Only</option> --}}
                                             <option value="2">Web Only</option>
                                             @endif
@@ -385,6 +385,13 @@
                                     <div class="col-xl-3 col-sm-12">
                                         <label class="my-2">Estate Admin Fee</label>
                                         <input type="number" value="{{$org->admin_fee}}" name="estate_admin_fee"  class="form-control" >
+                                    </div>
+
+                                    <div class="col-xl-3 col-sm-12">
+                                        <label class="my-2">Access Token TTL (Hours)</label>
+                                        <input type="number" step="1" min="1" name="access_token_ttl"
+                                               value="{{ $org->access_token_ttl ?? 24 }}"
+                                               class="form-control" required>
                                     </div>
 
 
