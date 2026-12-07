@@ -20,6 +20,7 @@ use App\Models\Transformer;
 use App\Models\User;
 use App\Models\UtilitiesPayment;
 use App\Models\Utility;
+use App\Services\Audit;
 use App\Services\EmergencyTokenService;
 use App\Services\StandardResponse;
 use App\Services\TokenGenerationService;
@@ -226,6 +227,8 @@ class MeterController extends Controller
         }
 
 
+        Audit::action('meter.validated', $meter, ['estate_id' => $estate_id]);
+
         $pur['min_purchase'] = (int)$min_pur;
         $pur['max_purchase'] = (int)$max_pur;
         $pur['min_vending'] = (int)$minvend;
@@ -339,6 +342,7 @@ class MeterController extends Controller
             ->get();
 
         $data['tariffs'] = $tariffs;
+        Audit::action('meter.validated', $meter, ['estate_id' => $estate_id]);
         $pur['min_purchase'] = (int)$min_pur;
         $pur['max_purchase'] = (int)$max_pur;
         $pur['min_vending'] = (int)$minvend;
@@ -397,6 +401,11 @@ class MeterController extends Controller
         $trx = Transaction::where('trx_id', $request->trx_id)->first();
 
         $values = $meter->calculateTokenValues($request->tariff_id, $trx);
+
+        Audit::action('token.fees_calculated', $meter, [
+            'amount' => $request->amount,
+            'tariff_id' => $request->tariff_id,
+        ]);
     }
 
     public function calculate_token_fees_by_amount(Request $request)
@@ -469,6 +478,12 @@ class MeterController extends Controller
 
             $values['utilityAmount'] = $values['arrearsOwed'];
             $values['paymentOptions'] = $paymentOptions;
+
+            Audit::action('token.fees_calculated', $meter, [
+                'amount' => $request->amount,
+                'tariff_id' => $request->tariff_id,
+            ]);
+
             return StandardResponse::success(200, 'Token values calculated successfully', $values);
         } catch (Exception $e) {
             return StandardResponse::error(422, $e->getMessage());
@@ -1056,6 +1071,11 @@ class MeterController extends Controller
     {
 
         $token = MeterToken::where('status', 2)->where('user_id', Auth::id())->get();
+
+        if ($token->isNotEmpty()) {
+            Audit::action('token.viewed', $token->first(), ['context' => 'reprint']);
+        }
+
         return response()->json([
             'status' => true,
             'data' => $token
@@ -1071,6 +1091,12 @@ class MeterController extends Controller
 
 
         $data['token'] = MeterToken::where('id', $request->token_id)->get();
+
+        $viewedToken = $data['token']->first();
+        if ($viewedToken) {
+            Audit::action('token.viewed', $viewedToken, ['context' => 'reprint']);
+        }
+
         $data['full_name'] = Auth::user()->first_name . " " . Auth::user()->last_name;
         $data['address'] = Auth::user()->address . "," . Auth::user()->city . "," . Auth::user()->state;
         $data['service'] = "Reprint";
@@ -2016,6 +2042,8 @@ class MeterController extends Controller
             $met->phoneNumber = $request->phoneNumber;
             $met->address = $request->address;
             $met->save();
+
+            Audit::action('meter.requested', $met, ['estate_id' => Auth::user()->estate_id]);
 
             return response()->json([
                 'status' => true,
