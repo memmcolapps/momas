@@ -12,6 +12,10 @@ use InvalidArgumentException;
 
 class VTUService
 {
+    protected const VERIFY_MAX_ATTEMPTS = 5;
+
+    protected const VERIFY_INITIAL_DELAY = 1;
+
     protected $apiKey;
     protected $baseUrl;
     protected $cable_services;
@@ -115,6 +119,8 @@ class VTUService
             || strtolower((string) ($response['code'] ?? '')) === 'error'
             || !empty($response['failure_reason'])
             || !empty($response['cancellation_reason'])
+            || ! empty($transaction['failure_reason'])
+            || ! empty($transaction['cancellation_reason'])
             || in_array($transactionStatus, $failedStatuses, true);
 
         if ($isError) {
@@ -171,6 +177,86 @@ class VTUService
         ];
     }
 
+    /**
+     * Ask VTU.ng for the latest state of a transaction using the reference
+     * returned by the purchase endpoint (not the local transaction id).
+     */
+    protected function verifyTransaction(string $reference): array
+    {
+        $body = $this->makeRequest('get', 'transactions/' . rawurlencode($reference));
+
+        // Verify responses wrap the transaction inside "data".
+        if (isset($body['data']) && is_array($body['data'])) {
+            $body = [
+                'message' => $body['message'] ?? 'Transaction verification update.',
+                'transaction' => $body['data'],
+            ];
+        }
+
+        return $this->classifyPurchaseResponse($body);
+    }
+
+    /**
+     * Poll a pending purchase until it reaches a final state, backing off
+     * exponentially between attempts.
+     */
+    protected function pollVerification(string $reference): array
+    {
+        $delay = self::VERIFY_INITIAL_DELAY;
+        $result = [
+            'status' => 'pending',
+            'message' => 'Your transaction is being processed.',
+            'transaction' => null,
+        ];
+
+        for ($attempt = 1; $attempt <= self::VERIFY_MAX_ATTEMPTS; $attempt++) {
+            $result = $this->verifyTransaction($reference);
+
+            Log::info('VTU.ng verification poll', [
+                'reference' => $reference,
+                'attempt' => $attempt,
+                'status' => $result['status'],
+            ]);
+
+            if ($result['status'] !== 'pending') {
+                $retryable = $result['status'] === 'failed'
+                    && in_array($result['message'], [
+                        'Could not connect to provider',
+                        'The provider returned an invalid response.',
+                    ], true);
+
+                if (! $retryable) {
+                    return $result;
+                }
+            }
+
+            if ($attempt < self::VERIFY_MAX_ATTEMPTS) {
+                sleep($delay);
+                $delay *= 2;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Poll pending purchases using the provider reference and amount.
+     */
+    protected function finalizePurchase(array $result): array
+    {
+        if ($result['status'] !== 'pending') {
+            return $result;
+        }
+
+        $reference = $result['transaction']['reference'] ?? null;
+
+        if (! $reference) {
+            return $result;
+        }
+
+        return $this->pollVerification($reference);
+    }
+
     // --- AIRTIME (MTN, Glo, Airtel, T2mobile) ---
 
     public function purchaseAirtime($network, $phone, $amount, $reference)
@@ -183,7 +269,7 @@ class VTUService
             'amount' => $amount,
         ], $reference);
 
-        return $this->classifyPurchaseResponse($response);
+        return $this->finalizePurchase($this->classifyPurchaseResponse($response));
     }
 
     // --- DATA ---
@@ -200,7 +286,7 @@ class VTUService
             'variation_code' => $dataCode,
         ], $reference);
 
-        return $this->classifyPurchaseResponse($response);
+        return $this->finalizePurchase($this->classifyPurchaseResponse($response));
     }
 
     // --- CABLE TV (DStv, GOtv, StarTimes) ---
@@ -230,7 +316,7 @@ class VTUService
 
         $response = $this->purchaseRequest('bills/cable-tv', $data, $reference);
 
-        return $this->classifyPurchaseResponse($response);
+        return $this->finalizePurchase($this->classifyPurchaseResponse($response));
     }
 
     public function purchaseShowmax($phone, $bouquetCode, $amount, $reference)
