@@ -129,6 +129,14 @@ class EstateController extends Controller
     public function token_list(request $request){
 
         $list = Token::latest()->where('estate_id', Auth::user()->estate_id)->where('status', 0)->take('50')->get() ?? null;
+
+        if ($list && $list->isNotEmpty()) {
+            Audit::action('access_token.viewed', $list->first(), [
+                'count' => $list->count(),
+                'estate_id' => Auth::user()->estate_id,
+            ]);
+        }
+
         return response()->json([
             'status' => true,
             'data' =>$list

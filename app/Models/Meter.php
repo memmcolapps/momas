@@ -6,6 +6,7 @@ use App\Constants\ServiceTypeConstants;
 use App\Contracts\PaymentServiceInterface;
 use App\Events\MeterTokenGenerated;
 use App\Models\UtilitiesPayment;
+use App\Services\Audit;
 use App\Services\LedgerService;
 use App\Services\PaystackPaymentService;
 use App\Services\TokenGenerationService;
@@ -477,7 +478,8 @@ class Meter extends Model
         $trx_id,
         $verify="verify",
         $receiver_meterNo='',
-        $action='momas_meter'
+        $action='momas_meter',
+        ?string $auditAction = null
     ) {
 
         $other_meter = null;
@@ -507,6 +509,7 @@ class Meter extends Model
                 $receiver_meterNo,
                 $other_meter,
                 $action,
+                $auditAction,
                 &$shouldRefund
             ) {
                 $trx = Transaction::where('trx_id', $trx_id)
@@ -703,6 +706,20 @@ class Meter extends Model
                     $kct_token2,
                     $receiver_meterNo,
                     $receiver_meterNo ? 'CREDIT TOKEN PURCHASE(OTHERS)' : null
+                );
+
+                Audit::action(
+                    $auditAction ?? ($other_meter ? 'token.generated_for_other' : 'token.generated'),
+                    $meter,
+                    [
+                        'amount' => $trx->amount,
+                        'unit' => $unit,
+                        'vending_amount' => $vending_amount,
+                        'trx_id' => $trx_id,
+                        'tariff_id' => $tariff_id,
+                        'receiver_meterNo' => $receiver_meterNo,
+                        'estate_id' => $meter->estate_id,
+                    ]
                 );
 
             });
