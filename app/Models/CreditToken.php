@@ -64,4 +64,8 @@ class CreditToken extends Model
     public function getUnitAttribute($value) {
         return round($value, 2);
     }
+
+    public function getCreditTokenOWner() {
+        return $this->receiver_meterNo ?? $this->meterNo;
+    }
 }

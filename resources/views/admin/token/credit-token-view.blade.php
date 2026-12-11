@@ -234,6 +234,7 @@
                                                 <th scope="col" class="cursor-pointer">Customer Name</th>
                                                 <th scope="col" class="cursor-pointer">Meter Number</th>
                                                 <th scope="col" class="cursor-pointer">Estate</th>
+                                                <th scope="col" class="cursor-pointer">Service Type</th>
                                                 <th scope="col" class="cursor-pointer">Amount</th>
                                                 <th scope="col" class="cursor-pointer">Tariff Index</th>
                                                 <th scope="col" class="cursor-pointer desc">Unit</th>
@@ -252,11 +253,12 @@
 
                                                 <tr>
                                                     <td>
-                                                        <a href="view-user?id={{$data->user?->id ?? null}}">{{$data->user->last_name ?? "name"}} {{$data->user->first_name ?? "name"}}</a>
+                                                        <a href="view-user?id={{$data->user?->id ?? null}}">{{$data->lastname ?? "name"}} {{$data->firstname ?? "name"}}</a>
                                                     </td>
-                                                    <td>{{$data->meterNo}}</a> </td>
-                                                    <td>{{$data->estate->title ?? "name"}}</td>
-                                                    <td>{{number_format($data->amount_charged ?? $data->amount, 2)}}</td>
+                                                    <td>{{$data->owner_meterNo}}</a> </td>
+                                                    <td>{{$data->title}}</td>
+                                                    <td>{{standardize_label($data->service_type)}}</td>
+                                                    <td>{{number_format($data->amount)}}</td>
                                                     <td>{{$data->tariff_id}}</td>
                                                     <td>{{$data->unitkwh}}kw/N</td>
                                                     <td>
@@ -670,13 +672,14 @@
                                             </div>
                                         </form>
 
-                                        <<table id=""
+                                        <table id=""
                                                class="table table-striped table-bordered dt-responsive nowrap">
                                             <thead>
                                             <tr>
                                                 <th scope="col" class="cursor-pointer">Customer Name</th>
                                                 <th scope="col" class="cursor-pointer">Meter Number</th>
                                                 <th scope="col" class="cursor-pointer">Estate</th>
+                                                <th scope="col" class="cursor-pointer">Service Type</th>
                                                 <th scope="col" class="cursor-pointer">Amount</th>
                                                 <th scope="col" class="cursor-pointer">Tariff Index</th>
                                                 <th scope="col" class="cursor-pointer desc">Unit</th>
@@ -695,11 +698,12 @@
 
                                                 <tr>
                                                     <td>
-                                                        <a href="view-user?id={{$data->user?->id ?? null}}">{{$data->user->last_name ?? "name"}} {{$data->user->first_name ?? "name"}}</a>
+                                                        <a href="view-user?id={{$data->user?->id ?? null}}">{{$data->lastname ?? "name"}} {{$data->firstname ?? "name"}}</a>
                                                     </td>
-                                                    <td>{{$data->meterNo}}</a> </td>
-                                                    <td>{{$data->estate->title ?? "name"}}</td>
-                                                    <td>{{number_format($data->amount_charged ?? $data->amount, 2)}}</td>
+                                                    <td>{{$data->owner_meterNo}}</a> </td>
+                                                    <td>{{$data->title}}</td>
+                                                    <td>{{standardize_label($data->service_type)}}</td>
+                                                    <td>{{number_format($data->amount)}}</td>
                                                     <td>{{$data->tariff_id}}</td>
                                                     <td>{{$data->unitkwh}}kw/N</td>
                                                     <td>
@@ -751,6 +755,7 @@
                                                 </tr>
 
                                             @endforeach
+
 
 
                                             </tbody><!-- end tbody -->

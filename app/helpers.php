@@ -1137,3 +1137,9 @@ if (! function_exists('handle_block_meter')) {
         return null;
     }
 }
+
+if (! function_exists('standardize_label')) {
+    function standardize_label(string $label) {
+        return strtoupper(str_replace('_', ' ', $label));
+    }
+}

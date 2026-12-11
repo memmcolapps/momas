@@ -47,7 +47,26 @@ class TokenController extends Controller
             $data['estate'] = Estate::all();
             $data['tariff'] = TarrifState::where('estate_id', Auth::user()->estate_id)->get();
             $data['preview'] = null;
-            $data['credit_tokens'] = CreditToken::latest()->paginate(20);
+            $data['credit_tokens'] = CreditToken::query()
+                ->join('transactions', 'transactions.trx_id', '=', 'credit_tokens.trx_id')
+                ->join('estates', 'estates.id', '=', 'credit_tokens.estate_id')
+                ->join('users', 'users.id', '=', 'transactions.user_id')
+                ->select([
+                    DB::raw('COALESCE(NULLIF(TRIM(credit_tokens.receiver_meterNo), ""), credit_tokens.meterNo) AS "owner_meterNo"'),
+                    'credit_tokens.meterNo as meterNo',
+                    'users.first_name as firstname',
+                    'users.last_name as lastname',
+                    'estates.title as title',
+                    'transactions.service as service',
+                    'transactions.service_type as service_type',
+                    'transactions.amount as amount',
+                    'credit_tokens.tariff_id as tariff_id',
+                    'credit_tokens.unitkwh as unitkwh',
+                    'credit_tokens.status as status',
+                    'credit_tokens.created_at as created_at',
+                ])
+                ->latest()
+                ->paginate(20);
 
             return view('admin.token.credit-token-view', $data);
 
@@ -56,8 +75,26 @@ class TokenController extends Controller
             $data['title'] = Estate::where('id', Auth::user()->estate_id)->first()->title;
             $data['preview'] = null;
             $data['tariff'] = TarrifState::where('estate_id', Auth::user()->estate_id)->get();
-            $data['credit_tokens'] = CreditToken::latest()
-                ->where('estate_id', Auth::user()->estate_id)
+            $data['credit_tokens'] = CreditToken::query()
+                ->join('transactions', 'transactions.trx_id', '=', 'credit_tokens.trx_id')
+                ->join('estates', 'estates.id', '=', 'credit_tokens.estate_id')
+                ->join('users', 'users.id', '=', 'transactions.user_id')
+                ->where('credit_tokens.estate_id', Auth::user()->estate_id)
+                ->select([
+                    DB::raw('COALESCE(NULLIF(TRIM(credit_tokens.receiver_meterNo), ""), credit_tokens.meterNo) AS "owner_meterNo"'),
+                    'credit_tokens.meterNo as meterNo',
+                    'users.first_name as firstname',
+                    'users.last_name as lastname',
+                    'estates.title as title',
+                    'transactions.service as service',
+                    'transactions.service_type as service_type',
+                    'transactions.amount as amount',
+                    'credit_tokens.tariff_id as tariff_id',
+                    'credit_tokens.unitkwh as unitkwh',
+                    'credit_tokens.status as status',
+                    'credit_tokens.created_at as created_at',
+                ])
+                ->latest()
                 ->paginate(20);
 
             return view('admin.token.credit-token-view', $data);

@@ -49,13 +49,6 @@ class Meter extends Model
         'NeedKCT',
         'CreditTypeID',
         'AddedBy'
-
-
-
-
-
-
-
     ];
 
     protected $casts = [
