@@ -13,6 +13,7 @@ use App\Models\Tariff;
 use App\Models\TarrifState;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\Audit;
 use Exception;
 use App\Models\Logger;
 use Illuminate\Http\Request;
@@ -187,6 +188,8 @@ class PosController extends Controller
         $pur['max_purchase'] = (int)$max_pur;
         $pur['min_vending'] = (int)$minvend;
         $data['purchase'] = $pur;
+
+        Audit::action('meter.validated', $meter, ['estate_id' => $estate_id]);
 
         return response()->json([
             'status' => true,
@@ -397,6 +400,11 @@ class PosController extends Controller
                                     'status' => 2,
                                 ]);
 
+                                Audit::action('token.generated', $meter, [
+                                    'amount' => $total_paid ?? $amount,
+                                    'trx_id' => $RRN,
+                                    'estate_id' => $estate_id,
+                                ]);
 
                                 return response()->json([
                                     'newTransaction' => [
@@ -539,6 +547,11 @@ class PosController extends Controller
                             'status' => 2,
                         ]);
 
+                        Audit::action('token.generated', $meter, [
+                            'amount' => $total_paid ?? $amount,
+                            'trx_id' => $RRN,
+                            'estate_id' => $estate_id,
+                        ]);
 
                         return response()->json([
                             'newTransaction' => [
@@ -700,6 +713,11 @@ class PosController extends Controller
 
                             Transaction::where('trx_id', $trx_id)->update(['status' => 2, 'note' => "Tokens generated successfully"]);
 
+                            Audit::action('token.retried', $meter, [
+                                'amount' => $trx->amount,
+                                'trx_id' => $trx_id,
+                                'estate_id' => $meter->estate_id,
+                            ]);
 
                             $data2['full_name'] = $user->first_name . " " . $user->last_name;
                             $data2['address'] = $user->address . "," . $user->city . "," . $user->state;
@@ -799,6 +817,11 @@ class PosController extends Controller
 
                     Transaction::where('trx_id', $trx_id)->update(['status' => 2, 'note' => "Tokens generated successfully"]);
 
+                    Audit::action('token.retried', $meter, [
+                        'amount' => $trx->amount,
+                        'trx_id' => $trx_id,
+                        'estate_id' => $meter->estate_id,
+                    ]);
 
                     $data['full_name'] = $user->first_name . " " . $user->last_name;
                     $data['address'] = $user->address . "," . $user->city . "," . $user->state;

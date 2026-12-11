@@ -36,10 +36,19 @@ class EstateController extends Controller
         $email = $request->email;
         $can_send = $request->can_send_mail;
         $estate_id = Auth::user()->estate_id;
-        $currentTime = Carbon::now();
-        $valid_date = $currentTime->addHours(24);
+        $estate = Estate::firstWhere('id', $estate_id);
+        $ttl = $estate->access_token_ttl ?? 24;
 
-        $tok = generate_token($user_id, $visitor, $email, $valid_date, $estate_id);
+        $request->validate([
+            'expires_at' => 'nullable|date',
+        ]);
+
+        $expires_at = $request->filled('expires_at')
+            ? Carbon::parse($request->expires_at)
+            : Carbon::now()->addHours($ttl);
+        $valid_date = $expires_at;
+
+        $tok = generate_token($user_id, $visitor, $email, $valid_date, $estate_id, $expires_at);
 
         $createdToken = Token::where('token', $tok)->where('user_id', $user_id)->latest('id')->first();
         if ($createdToken) {
@@ -58,8 +67,8 @@ class EstateController extends Controller
 
             $usr = User::where('id', Auth::id())->first();
             $token_code = $tok;
-            $estate = Estate::where('id', $estate_id)->first()->title ?? null;
-            $send = send_token_email($email, $token_code, $estate, $valid_date);
+            $estate_title = $estate->title ?? null;
+            $send = send_token_email($email, $token_code, $estate_title, $valid_date);
             $data['token'] = $send;
             $data['name'] = $usr->first_name." ".$usr->last_name;
             $data['address'] = $usr->address." ".$usr->city." ".$usr->state;
@@ -120,6 +129,14 @@ class EstateController extends Controller
     public function token_list(request $request){
 
         $list = Token::latest()->where('estate_id', Auth::user()->estate_id)->where('status', 0)->take('50')->get() ?? null;
+
+        if ($list && $list->isNotEmpty()) {
+            Audit::action('access_token.viewed', $list->first(), [
+                'count' => $list->count(),
+                'estate_id' => Auth::user()->estate_id,
+            ]);
+        }
+
         return response()->json([
             'status' => true,
             'data' =>$list

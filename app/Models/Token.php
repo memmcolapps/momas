@@ -9,6 +9,16 @@ class Token extends Model
 {
     use HasFactory;
 
+    protected $appends = ['is_expired'];
+
+    protected $casts = [
+        'expires_at' => 'datetime',
+    ];
+
+    public function getIsExpiredAttribute(): bool
+    {
+        return $this->expires_at !== null && $this->expires_at->isPast();
+    }
 
     public function user()
     {

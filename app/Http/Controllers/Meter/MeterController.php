@@ -20,6 +20,7 @@ use App\Models\Transformer;
 use App\Models\User;
 use App\Models\UtilitiesPayment;
 use App\Models\Utility;
+use App\Services\Audit;
 use App\Services\EmergencyTokenService;
 use App\Services\StandardResponse;
 use App\Services\TokenGenerationService;
@@ -173,7 +174,7 @@ class MeterController extends Controller
         }
 
         $min_pur = Estate::where('id', $get_user_estate_id)->first()->min_pur ?? null;
-        $max_pur = Estate::where('id', $get_user_estate_id)->first()->max_pur ?? null;
+        $max_pur = $estate ? $estate->getUserMaxPur($user->id) : null;
 
         if (! $estate->minimum_vend_per_transaction) {
             $existing_month_transaction = Transaction::where('user_id', $user->id)
@@ -225,6 +226,8 @@ class MeterController extends Controller
             $tariff->vat = $tariffState ? $tariffState->vat : null;
         }
 
+
+        Audit::action('meter.validated', $meter, ['estate_id' => $estate_id]);
 
         $pur['min_purchase'] = (int)$min_pur;
         $pur['max_purchase'] = (int)$max_pur;
@@ -294,7 +297,7 @@ class MeterController extends Controller
         $estate = Estate::where('id', $request->estateId)->first();
 
         $min_pur = Estate::where('id', $request->estateId)->first()->min_pur ?? null;
-        $max_pur = Estate::where('id', $request->estateId)->first()->max_pur ?? null;
+        $max_pur = $estate ? $estate->getUserMaxPur($user->id) : null;
 
         if ($estate && ! $estate->minimum_vend_per_transaction) {
             $existing_month_transaction = Transaction::where('user_id', $user->id)
@@ -339,6 +342,7 @@ class MeterController extends Controller
             ->get();
 
         $data['tariffs'] = $tariffs;
+        Audit::action('meter.validated', $meter, ['estate_id' => $estate_id]);
         $pur['min_purchase'] = (int)$min_pur;
         $pur['max_purchase'] = (int)$max_pur;
         $pur['min_vending'] = (int)$minvend;
@@ -397,6 +401,11 @@ class MeterController extends Controller
         $trx = Transaction::where('trx_id', $request->trx_id)->first();
 
         $values = $meter->calculateTokenValues($request->tariff_id, $trx);
+
+        Audit::action('token.fees_calculated', $meter, [
+            'amount' => $request->amount,
+            'tariff_id' => $request->tariff_id,
+        ]);
     }
 
     public function calculate_token_fees_by_amount(Request $request)
@@ -469,6 +478,12 @@ class MeterController extends Controller
 
             $values['utilityAmount'] = $values['arrearsOwed'];
             $values['paymentOptions'] = $paymentOptions;
+
+            Audit::action('token.fees_calculated', $meter, [
+                'amount' => $request->amount,
+                'tariff_id' => $request->tariff_id,
+            ]);
+
             return StandardResponse::success(200, 'Token values calculated successfully', $values);
         } catch (Exception $e) {
             return StandardResponse::error(422, $e->getMessage());
@@ -1056,6 +1071,11 @@ class MeterController extends Controller
     {
 
         $token = MeterToken::where('status', 2)->where('user_id', Auth::id())->get();
+
+        if ($token->isNotEmpty()) {
+            Audit::action('token.viewed', $token->first(), ['context' => 'reprint']);
+        }
+
         return response()->json([
             'status' => true,
             'data' => $token
@@ -1071,6 +1091,12 @@ class MeterController extends Controller
 
 
         $data['token'] = MeterToken::where('id', $request->token_id)->get();
+
+        $viewedToken = $data['token']->first();
+        if ($viewedToken) {
+            Audit::action('token.viewed', $viewedToken, ['context' => 'reprint']);
+        }
+
         $data['full_name'] = Auth::user()->first_name . " " . Auth::user()->last_name;
         $data['address'] = Auth::user()->address . "," . Auth::user()->city . "," . Auth::user()->state;
         $data['service'] = "Reprint";
@@ -2017,6 +2043,8 @@ class MeterController extends Controller
             $met->address = $request->address;
             $met->save();
 
+            Audit::action('meter.requested', $met, ['estate_id' => Auth::user()->estate_id]);
+
             return response()->json([
                 'status' => true,
                 'message' => "We have received your request, We will get back to you shortly"
@@ -2172,6 +2200,119 @@ class MeterController extends Controller
         $data['estate'] = Estate::where('status', 2)->get(['id', 'title']);
 
         return view('admin/report/meter-transaction-report', $data);
+    }
+
+    private function baseNotVendedMetersQuery($from = null, $to = null)
+    {
+        $query = Meter::with([
+                'user:id,first_name,last_name,email,phone,estate_id,estate_name,status,created_at',
+                'estate:id,title',
+            ])
+            ->whereNotNull('user_id')
+            ->whereNotNull('meterNo')
+            ->whereHas('user', fn ($q) => $q->where('role', 2))
+            ->notVended($from, $to);
+
+        if (Auth::user()->role == 3) {
+            $query->where('meters.estate_id', Auth::user()->estate_id);
+        }
+
+        return $query;
+    }
+
+    private function notVendedSummary($query)
+    {
+        return [
+            'total_meters' => (clone $query)->count(),
+            'total_customers' => (clone $query)->distinct()->count('user_id'),
+            'total_estates' => (clone $query)->distinct()->count('estate_id'),
+        ];
+    }
+
+    public function non_vended_customers_report(request $request)
+    {
+        if (!in_array(Auth::user()->role, [0, 3])) {
+            abort(403);
+        }
+
+        $query = $this->baseNotVendedMetersQuery();
+
+        $data = $this->notVendedSummary($query);
+        $data['from_date'] = null;
+        $data['to_date'] = null;
+        $data['meterNo'] = null;
+        $data['estate_id'] = null;
+        $data['meters'] = $query->orderBy('meterNo')->paginate(20);
+        $data['estate'] = Estate::where('status', 2)->get(['id', 'title']);
+
+        return view('admin/report/customers-not-vended-report', $data);
+    }
+
+    public function search_non_vended_customers_report(Request $request)
+    {
+        if (!in_array(Auth::user()->role, [0, 3])) {
+            abort(403);
+        }
+
+        $search = $request->search;
+
+        $query = $this->baseNotVendedMetersQuery();
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('meterNo', 'like', '%' . $search . '%')
+                    ->orWhereHas('user', function ($q) use ($search) {
+                        $q->where('first_name', 'like', '%' . $search . '%')
+                            ->orWhere('last_name', 'like', '%' . $search . '%')
+                            ->orWhere('email', 'like', '%' . $search . '%')
+                            ->orWhere('phone', 'like', '%' . $search . '%');
+                    });
+            });
+        }
+
+        $data = $this->notVendedSummary($query);
+        $data['from_date'] = null;
+        $data['to_date'] = null;
+        $data['meterNo'] = null;
+        $data['estate_id'] = null;
+        $data['meters'] = $query->orderBy('meterNo')->paginate(20)->withQueryString();
+        $data['estate'] = Estate::where('status', 2)->get(['id', 'title']);
+
+        return view('admin/report/customers-not-vended-report', $data);
+    }
+
+    public function search_non_vended_customers(Request $request)
+    {
+        if (!in_array(Auth::user()->role, [0, 3])) {
+            return back()->with('error', 'Unauthorized access');
+        }
+
+        $meterNo = $request->meter_no;
+        $startofday = $request->from;
+        $endofday = $request->to;
+        $estateId = $request->estate_id;
+
+        $query = $this->baseNotVendedMetersQuery($startofday, $endofday);
+
+        if (Auth::user()->role == 0 && $estateId) {
+            $query->where('meters.estate_id', $estateId);
+        }
+
+        if ($meterNo) {
+            $query->where('meterNo', 'LIKE', '%' . $meterNo . '%');
+        }
+
+        $data = $this->notVendedSummary($query);
+        $data['meters'] = $query->orderBy('meterNo')
+            ->paginate(50)
+            ->withQueryString();
+        $data['from_date'] = $startofday;
+        $data['to_date'] = $endofday;
+        $data['meterNo'] = $meterNo;
+        $data['estate_id'] = $estateId;
+        $data['estate'] = Estate::where('status', 2)->get(['id', 'title']);
+
+        return view('admin/report/customers-not-vended-report', $data);
     }
 
 }

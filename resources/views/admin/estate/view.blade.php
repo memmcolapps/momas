@@ -300,6 +300,18 @@
                                     </div>
 
                                     <div class="col-3">
+                                        <label class="my-2">Marketer</label>
+                                        <select name="marketer_id" class="form-control">
+                                            <option value="">No Marketer</option>
+                                            @foreach($marketers as $marketer)
+                                                <option value="{{$marketer->id}}" @if(old('marketer_id', $org->marketer_id) == $marketer->id) selected @endif>
+                                                    {{$marketer->first_name}} {{$marketer->last_name}}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="col-3">
                                         <label class="my-2">Status</label>
                                         <select type="text" name="status" class="form-control" required>
                                             <option value="2">Activate</option>
@@ -322,10 +334,10 @@
                                            @elseif($org->ptype == 1){{-- <option value="1">APP Only</option> --}}
                                             <option value="2">Web Only</option>
                                             <option value="3">App & Web</option>
-                                            @elseif($org->ptype == 2)<option value="2">Web Only</option>
+                                            @elseif($org->ptype == 2)<option value="2" @selected($org->ptype == 2)>Web Only</option>
                                             {{-- <option value="1">App Only</option> --}}
                                             <option value="3">App & Web</option>
-                                            @elseif($org->ptype == 3)<option value="3">App & Web</option>
+                                            @elseif($org->ptype == 3)<option value="3" @selected($org->ptype == 3)>App & Web</option>
                                             {{-- <option value="1">App Only</option> --}}
                                             <option value="2">Web Only</option>
                                             @endif
@@ -373,6 +385,13 @@
                                     <div class="col-xl-3 col-sm-12">
                                         <label class="my-2">Estate Admin Fee</label>
                                         <input type="number" value="{{$org->admin_fee}}" name="estate_admin_fee"  class="form-control" >
+                                    </div>
+
+                                    <div class="col-xl-3 col-sm-12">
+                                        <label class="my-2">Access Token TTL (Hours)</label>
+                                        <input type="number" step="1" min="1" name="access_token_ttl"
+                                               value="{{ $org->access_token_ttl ?? 24 }}"
+                                               class="form-control" required>
                                     </div>
 
 
@@ -525,6 +544,20 @@
                                                    title="When turned off, minimum vend is calculated per month"
                                                    {{ $org->minimum_vend_per_transaction ? 'checked' : '' }}>
                                             <label class="form-check-label" for="minVendPerTrxSwitch">Enabled</label>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-xl-4 col-sm-12">
+                                        <label class="my-2">Maximum Vend Per Transaction</label>
+                                        <div class="form-check form-switch mt-2">
+                                            <input type="hidden" name="maximum_vend_per_transaction" value="0">
+                                            <input class="form-check-input" type="checkbox" role="switch"
+                                                   name="maximum_vend_per_transaction" value="1"
+                                                   id="maxVendPerTrxSwitch"
+                                                   data-bs-toggle="tooltip" data-bs-placement="top"
+                                                   title="When turned off, maximum vend is the estate maximum minus this month's completed vends"
+                                                   {{ $org->maximum_vend_per_transaction ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="maxVendPerTrxSwitch">Enabled</label>
                                         </div>
                                     </div>
 

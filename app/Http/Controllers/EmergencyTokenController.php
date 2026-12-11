@@ -6,6 +6,7 @@ use App\Models\Logger;
 use App\Models\Meter;
 use App\Models\Tariff;
 use App\Services\EmergencyTokenService;
+use App\Services\Audit;
 use App\Services\StandardResponse;
 use App\Services\UtilityManagementService;
 use Exception;
@@ -54,6 +55,10 @@ class EmergencyTokenController extends Controller
 
             return StandardResponse::error(500, 'An error occurred');
         }
+
+        Audit::action('token.emergency_eligibility_checked', $meter, [
+            'estate_id' => $auth_user->estate_id,
+        ]);
 
         return StandardResponse::success(200, 'Emergency token eligibility retrieved', [
             'can_get_emergency_token' => $total_debt <= 0,

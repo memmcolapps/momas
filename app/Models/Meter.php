@@ -6,6 +6,7 @@ use App\Constants\ServiceTypeConstants;
 use App\Contracts\PaymentServiceInterface;
 use App\Events\MeterTokenGenerated;
 use App\Models\UtilitiesPayment;
+use App\Services\Audit;
 use App\Services\LedgerService;
 use App\Services\PaystackPaymentService;
 use App\Services\TokenGenerationService;
@@ -106,6 +107,37 @@ class Meter extends Model
     public function isActive()
     {
         return $this->status !== 0;
+    }
+
+    /**
+     * Limit the query to meters with no successful credit token (vend)
+     * within the given date range.
+     *
+     * When no dates are supplied, meters that have never vended are returned.
+     * When dates are supplied, meters with no completed vend in that period
+     * are returned.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  string|null  $from
+     * @param  string|null  $to
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeNotVended($query, $from = null, $to = null)
+    {
+        return $query->whereNotExists(function ($sub) use ($from, $to) {
+            $sub->select(DB::raw(1))
+                ->from('credit_tokens')
+                ->whereColumn('credit_tokens.meterNo', 'meters.meterNo')
+                ->where('credit_tokens.status', 2);
+
+            if ($from && $to) {
+                $sub->whereBetween('credit_tokens.created_at', [$from . ' 00:00:00', $to . ' 23:59:59']);
+            } elseif ($from) {
+                $sub->where('credit_tokens.created_at', '>=', $from . ' 00:00:00');
+            } elseif ($to) {
+                $sub->where('credit_tokens.created_at', '<=', $to . ' 23:59:59');
+            }
+        });
     }
 
     /**
@@ -446,7 +478,8 @@ class Meter extends Model
         $trx_id,
         $verify="verify",
         $receiver_meterNo='',
-        $action='momas_meter'
+        $action='momas_meter',
+        ?string $auditAction = null
     ) {
 
         $other_meter = null;
@@ -476,6 +509,7 @@ class Meter extends Model
                 $receiver_meterNo,
                 $other_meter,
                 $action,
+                $auditAction,
                 &$shouldRefund
             ) {
                 $trx = Transaction::where('trx_id', $trx_id)
@@ -672,6 +706,20 @@ class Meter extends Model
                     $kct_token2,
                     $receiver_meterNo,
                     $receiver_meterNo ? 'CREDIT TOKEN PURCHASE(OTHERS)' : null
+                );
+
+                Audit::action(
+                    $auditAction ?? ($other_meter ? 'token.generated_for_other' : 'token.generated'),
+                    $meter,
+                    [
+                        'amount' => $trx->amount,
+                        'unit' => $unit,
+                        'vending_amount' => $vending_amount,
+                        'trx_id' => $trx_id,
+                        'tariff_id' => $tariff_id,
+                        'receiver_meterNo' => $receiver_meterNo,
+                        'estate_id' => $meter->estate_id,
+                    ]
                 );
 
             });
