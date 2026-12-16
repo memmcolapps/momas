@@ -39,7 +39,7 @@ class EstateController extends Controller
         $currentTime = Carbon::now();
         $valid_date = $currentTime->addHours(24);
 
-        $tok = generate_token($user_id, $visitor, $email, $valid_date, $estate_id);
+        $tok = (string) generate_token($user_id, $visitor, $email, $valid_date, $estate_id);
 
         $createdToken = Token::where('token', $tok)->where('user_id', $user_id)->latest('id')->first();
         if ($createdToken) {
