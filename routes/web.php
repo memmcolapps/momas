@@ -23,6 +23,7 @@ use App\Http\Controllers\Estate\EstateServiceController;
 use App\Http\Controllers\Estate\LoggedIssueController;
 use App\Http\Controllers\Meter\MeterController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\TokenLedgerController;
 use App\Http\Controllers\Transaction\TransactionController;
 use App\Http\Controllers\Transformer\TransformerController;
 use Illuminate\Support\Facades\Artisan;
@@ -371,6 +372,9 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'blockaccess', 'prev
     Route::get('report-transaction', [TransactionController::class, 'transaction_reports']);
     Route::get('report-meters', [MeterController::class, 'meter_report']);
     Route::get('meter-transaction-report', [MeterController::class, 'meter_transaction_report']);
+    Route::get('report-postpaid-tokens', [TokenLedgerController::class, 'index'])->name('report.postpaid-tokens');
+    Route::get('search-postpaid-token-report', [TokenLedgerController::class, 'search'])->name('report.postpaid-tokens.search');
+    Route::get('export-postpaid-tokens', [TokenLedgerController::class, 'export'])->name('export.postpaid-tokens');
     Route::get('export-metertransactions', [ExportControler::class, 'exportmetertransactions']);
     Route::get('non-vended-customers-report', [MeterController::class, 'non_vended_customers_report']);
     Route::get('search-non-vended-customers-report', [MeterController::class, 'search_non_vended_customers_report']);
