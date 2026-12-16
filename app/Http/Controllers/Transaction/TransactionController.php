@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Models\UtilitiesPayment;
 use App\Models\VirtualAccountTransaction;
 use App\Services\FlutterwavePaymentService;
+use App\Services\Audit;
 use App\Services\PaystackPaymentService;
 use App\Services\RemitaPaymentService;
 use App\Services\RequestActionHandler;
@@ -411,6 +412,13 @@ class TransactionController extends Controller
                 if (! $status) {
                     Logger::warning("Payment init by {$email} Failed at: {$now}");
 
+                    Audit::action('payment.failed', Auth::user(), [
+                        'amount' => $request->amount,
+                        'reason' => $payment_init['message'] ?? 'Payment init failed',
+                        'pay_type' => $request->pay_type,
+                        'service_type' => $request->service_type,
+                    ]);
+
                     return StandardResponse::success(200, $payment_init['message'] ?? "Payment not available at the moment, kindly select another payment option", $payment_init['data'] ?? []);
                 }
 
@@ -441,6 +449,14 @@ class TransactionController extends Controller
                     TransactionStatus::PAYMENT_PENDING->value;
                 $trx->action_payload = json_encode($action_payload);
                 $trx->save();
+
+                Audit::action('payment.initiated', $trx, [
+                    'amount' => $trx->amount,
+                    'reference' => $trx->trx_id,
+                    'pay_type' => $trx->pay_type,
+                    'service_type' => $trx->service_type,
+                    'estate_id' => $trx->estate_id,
+                ]);
 
                 // For wallet payments, return success immediately since payment is instant
                 if ($request->pay_type === 'wallet') {
@@ -494,6 +510,13 @@ class TransactionController extends Controller
                 if (! $payment_init['status']) {
                     Logger::warning("Remita payment init by {$auth_user->email} failed", ['response' => $payment_init]);
 
+                    Audit::action('payment.failed', $auth_user, [
+                        'amount' => $request->amount,
+                        'reason' => $payment_init['message'] ?? 'Payment init failed',
+                        'pay_type' => 'remita',
+                        'service_type' => $request->service_type,
+                    ]);
+
                     return StandardResponse::error(
                         422,
                         $payment_init['message'] ?? 'Payment not available at the moment, kindly select another payment option'
@@ -525,6 +548,14 @@ class TransactionController extends Controller
                 $trx->action_payload = json_encode($action_payload);
                 $trx->save();
 
+                Audit::action('payment.initiated', $trx, [
+                    'amount' => $trx->amount,
+                    'reference' => $trx->trx_id,
+                    'pay_type' => $trx->pay_type,
+                    'service_type' => $trx->service_type,
+                    'estate_id' => $trx->estate_id,
+                ]);
+
                 return StandardResponse::success(200, 'Payment initiation successful', [
                     'status' => true,
                     'ref' => $rrr,
@@ -554,6 +585,14 @@ class TransactionController extends Controller
                 $trx->service_type = $request->service;
                 $trx->trx_id = $trx_id;
                 $trx->save();
+
+                Audit::action('payment.initiated', $trx, [
+                    'amount' => $trx->amount,
+                    'reference' => $trx->trx_id,
+                    'pay_type' => $trx->pay_type,
+                    'service_type' => $trx->service_type,
+                    'estate_id' => $trx->estate_id,
+                ]);
 
                 return response()->json([
                     'status' => "success",
@@ -694,7 +733,7 @@ class TransactionController extends Controller
         }
 
         try {
-            $meter->getNewToken($tariff_id, $trx_id, 'null', $receiver_meterNo, 'momas_meter');
+            $meter->getNewToken($tariff_id, $trx_id, 'null', $receiver_meterNo, 'momas_meter', 'token.retried');
 
             if ($shouldDebit) {
                 try {

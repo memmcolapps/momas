@@ -136,6 +136,8 @@
                                         <th scope="col" class="cursor-pointer">Visitors</th>
                                         <th scope="col" class="cursor-pointer">Email</th>
                                         <th scope="col" class="cursor-pointer">Date</th>
+                                        <th scope="col" class="cursor-pointer">Expires At</th>
+                                        <th scope="col" class="cursor-pointer">Expired</th>
                                         <th scope="col" class="cursor-pointer desc">Status</th>
                                         <th scope="col" class="cursor-pointer desc">Action</th>
 
@@ -157,6 +159,14 @@
                                                 <td>No email provided</td>
                                             @endif
                                             <td>{{$data->created_at}}</td>
+                                            <td>{{ optional($data->expires_at)->format('Y-m-d H:i') ?? '-' }}</td>
+                                            <td>
+                                                @if($data->is_expired)
+                                                    <span class="badge text-bg-danger">Expired</span>
+                                                @else
+                                                    <span class="badge text-bg-success">Valid</span>
+                                                @endif
+                                            </td>
                                             <td>
                                                 @if($data->status == 2)
                                                     <span class="badge text-bg-primary">Activated</span>
@@ -314,6 +324,8 @@
                                         <th scope="col" class="cursor-pointer">Visitors</th>
                                         <th scope="col" class="cursor-pointer">Email</th>
                                         <th scope="col" class="cursor-pointer">Date</th>
+                                        <th scope="col" class="cursor-pointer">Expires At</th>
+                                        <th scope="col" class="cursor-pointer">Expired</th>
                                         <th scope="col" class="cursor-pointer desc">Status</th>
                                         <th scope="col" class="cursor-pointer desc">Action</th>
 
@@ -335,6 +347,14 @@
                                                 <td>No email provided</td>
                                             @endif
                                             <td>{{$data->created_at}}</td>
+                                            <td>{{ optional($data->expires_at)->format('Y-m-d H:i') ?? '-' }}</td>
+                                            <td>
+                                                @if($data->is_expired)
+                                                    <span class="badge text-bg-danger">Expired</span>
+                                                @else
+                                                    <span class="badge text-bg-success">Valid</span>
+                                                @endif
+                                            </td>
                                             <td>
                                                 @if($data->status == 2)
                                                     <span class="badge text-bg-primary">Activated</span>
@@ -489,6 +509,8 @@
                                         <th scope="col" class="cursor-pointer">Visitors</th>
                                         <th scope="col" class="cursor-pointer">Email</th>
                                         <th scope="col" class="cursor-pointer">Date</th>
+                                        <th scope="col" class="cursor-pointer">Expires At</th>
+                                        <th scope="col" class="cursor-pointer">Expired</th>
                                         <th scope="col" class="cursor-pointer desc">Status</th>
                                         <th scope="col" class="cursor-pointer desc">Action</th>
 
@@ -510,6 +532,14 @@
                                                 <td>No email provided</td>
                                             @endif
                                             <td>{{$data->created_at}}</td>
+                                            <td>{{ optional($data->expires_at)->format('Y-m-d H:i') ?? '-' }}</td>
+                                            <td>
+                                                @if($data->is_expired)
+                                                    <span class="badge text-bg-danger">Expired</span>
+                                                @else
+                                                    <span class="badge text-bg-success">Valid</span>
+                                                @endif
+                                            </td>
                                             <td>
                                                 @if($data->status == 2)
                                                     <span class="badge text-bg-primary">Activated</span>

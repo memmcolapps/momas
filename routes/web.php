@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\CustomerImportController;
 use App\Http\Controllers\Admin\DashboardContoller;
 use App\Http\Controllers\Admin\EstateController;
 use App\Http\Controllers\Admin\ExportControler;
+use App\Http\Controllers\Admin\MarketerController;
 use App\Http\Controllers\Admin\MeterImportController;
 use App\Http\Controllers\Admin\TariffController;
 use App\Http\Controllers\Admin\TokenController;
@@ -227,6 +228,16 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'blockaccess', 'prev
     Route::get('beneficiary-activate', [BeneficiaryController::class, 'beneficiary_activate']);
     Route::get('beneficiary-deactivate', [BeneficiaryController::class, 'beneficiary_deactivate']);
 
+    //Marketers
+    Route::get('marketer', [MarketerController::class, 'index']);
+    Route::get('new-marketer', [MarketerController::class, 'create']);
+    Route::post('marketer-store', [MarketerController::class, 'store']);
+    Route::get('view-marketer', [MarketerController::class, 'fetch']);
+    Route::post('marketer-update', [MarketerController::class, 'update']);
+    Route::get('marketer-delete', [MarketerController::class, 'delete']);
+    Route::post('marketer-attach-estate', [MarketerController::class, 'attachToEstate']);
+    Route::post('marketer-detach-estate', [MarketerController::class, 'detachFromEstate']);
+
 
 
 
@@ -365,6 +376,10 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'blockaccess', 'prev
     Route::get('search-postpaid-token-report', [TokenLedgerController::class, 'search'])->name('report.postpaid-tokens.search');
     Route::get('export-postpaid-tokens', [TokenLedgerController::class, 'export'])->name('export.postpaid-tokens');
     Route::get('export-metertransactions', [ExportControler::class, 'exportmetertransactions']);
+    Route::get('non-vended-customers-report', [MeterController::class, 'non_vended_customers_report']);
+    Route::get('search-non-vended-customers-report', [MeterController::class, 'search_non_vended_customers_report']);
+    Route::post('search-non-vended-customers', [MeterController::class, 'search_non_vended_customers']);
+    Route::get('export-non-vended-customers', [ExportControler::class, 'exportnonvendedcustomers']);
     Route::get('export-transactions', [ExportControler::class, 'exporttransactions']);
     Route::get('export-meters', [ExportControler::class, 'exportmeters'])->name('export.meters');
     Route::get('bulk-upload-preview', [MeterImportController::class, 'bulk_upload_preview']);

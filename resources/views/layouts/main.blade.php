@@ -145,6 +145,13 @@
                         </li>
 
                         <li>
+                            <a class='tp-link' href="/admin/marketer">
+                                <i data-feather="briefcase"></i>
+                                <span> Marketers </span>
+                            </a>
+                        </li>
+
+                        <li>
                             <a class='tp-link' href="/admin/transformer-list">
                                 <i data-feather="box"></i>
                                 <span> Transformer </span>
@@ -332,6 +339,7 @@
                                     <li><a class='tp-link' href='/admin/report-transaction'>Transactions</a></li>
                                     <li><a class='tp-link' href='/admin/meter-transaction-report'>Meter Transactions</a></li>
                                     <li><a class='tp-link' href='/admin/report-postpaid-tokens'>Postpaid Tokens</a></li>
+                                    <li><a class='tp-link' href='/admin/non-vended-customers-report'>Customers Not Vended</a></li>
                                     <li><a class='tp-link' href='/admin/utility-payment'>Utility Payments</a></li>
                                     <li><a class='tp-link' href='/admin/enkpay-payment'>Enkpay Payments</a></li>
                                 </ul>
@@ -537,6 +545,7 @@
                                     <li><a class='tp-link' href='/admin/report-transaction'>Transactions</a></li>
                                     <li><a class='tp-link' href='/admin/meter-transaction-report'>Meter Transactions</a></li>
                                     <li><a class='tp-link' href='/admin/report-postpaid-tokens'>Postpaid Tokens</a></li>
+                                    <li><a class='tp-link' href='/admin/non-vended-customers-report'>Customers Not Vended</a></li>
                                 </ul>
                             </div>
                         </li>

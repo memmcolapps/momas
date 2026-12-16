@@ -117,7 +117,27 @@ class BillsController extends Controller
 
                 $message = "Airtime Purchase successful";
                 return success($message);
-            } elseif (isset($response['message']) && stripos($response['message'], 'Server Error') !== false) {
+            }
+
+            if ($status === 'pending') {
+                Transaction::where('trx_id', $request->trx_id)->update([
+                    'service_type' => ServiceTypeConstants::AIRTIME_TOP_UP,
+                    'service' => "Airtime Purchase {$network}",
+                    'status' => TransactionConstants::PENDING_REVIEW,
+                ]);
+
+                DB::commit();
+
+                Logger::info("Airtime purchase pending review", [
+                    'trx_id' => $request->trx_id,
+                    'phone' => $request->phone,
+                    'response' => $response,
+                ]);
+
+                return StandardResponse::success(202, 'Your transaction is being processed, please wait.', []);
+            }
+
+            if (isset($response['message']) && stripos($response['message'], 'Server Error') !== false) {
                 // Paybeta bug: transaction likely went through, do NOT refund
                 // Flag for manual review instead
                 Transaction::where('trx_id', $request->trx_id)->update([
@@ -416,6 +436,23 @@ User::where('id', $auth_user->id)->first()->creditWallet($amount);
                 return success($message);
             }
 
+            if ($status === 'pending') {
+                Transaction::where('trx_id', $request->trx_id)->update([
+                    'service_type' => ServiceTypeConstants::CABLE_SUBSCRIPTION,
+                    'service' => "Cable Purchase {$service}",
+                    'status' => TransactionConstants::PENDING_REVIEW,
+                ]);
+
+                DB::commit();
+
+                Logger::info("Cable purchase pending review", [
+                    'trx_id' => $request->trx_id,
+                    'response' => $response,
+                ]);
+
+                return StandardResponse::success(202, 'Your transaction is being processed, please wait.', []);
+            }
+
 // Handle ambiguous "Server Error" response from Paybeta
              if (isset($response['message']) && stripos($response['message'], 'Server Error') !== false) {
                  // Paybeta bug: transaction likely went through, do NOT refund
@@ -585,6 +622,25 @@ Transaction::where('trx_id', $request->trx_id)->update([
                 DB::commit();
                 $message = "Data Purchase successful";
                 return success($message);
+            }
+
+            if ($status === 'pending') {
+                Transaction::where('trx_id', $request->trx_id)->update([
+                    'service_type' => ServiceTypeConstants::DATA_TOP_UP,
+                    'service' => "Data Purchase {$network}",
+                    'status' => TransactionConstants::PENDING_REVIEW,
+                ]);
+
+                DB::commit();
+
+                Logger::info("Data purchase pending review", [
+                    'trx_id' => $request->trx_id,
+                    'phone' => $request->phone,
+                    'variation_code' => $request->variation_code,
+                    'response' => $response,
+                ]);
+
+                return StandardResponse::success(202, 'Your transaction is being processed, please wait.', []);
             }
 
             // Handle ambiguous "Server Error" response from Paybeta

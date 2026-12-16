@@ -244,6 +244,10 @@ class EstateServiceController extends Controller
             $update['minimum_vend_per_transaction'] = (bool)$request->minimum_vend_per_transaction;
         }
 
+        if ($request->has('maximum_vend_per_transaction')) {
+            $update['maximum_vend_per_transaction'] = (bool)$request->maximum_vend_per_transaction;
+        }
+
         $estate = Estate::find($request->estate_id);
 
         if ($estate) {
