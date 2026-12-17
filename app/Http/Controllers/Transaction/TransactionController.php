@@ -1269,8 +1269,15 @@ class TransactionController extends Controller
         // send_notification($message);
 
         // dd($request->all());
-            $transactionId = $request->reference ?? $request->trx_id;
-            $trx = Transaction::where('payment_ref', $transactionId)->first();
+            $transactionId = $request->reference ?? $request->trx_id ?? $request->ref;
+            $trx = Transaction::where('trx_id', $transactionId)->first();
+            if (!$trx) {
+                Logger::info('Transaction not found', [
+                    'request_transaction_id' => $transactionId
+                ]);
+
+                return StandardResponse::error(code: 500, message: 'Transaction with trx_id ' . $transactionId . ' Not Found');
+            }
             $provider = $trx?->pay_type;
 
             // dd($trx->toArray());
