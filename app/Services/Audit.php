@@ -209,6 +209,12 @@ class Audit
             'meter.viewed' => function ($actor, Model $model): string {
                 return sprintf('%s viewed meter %s', self::actorName($actor), self::modelId($model));
             },
+            'meter.validated' => function ($actor, Model $model): string {
+                return sprintf('%s validated meter %s', self::actorName($actor), self::modelId($model));
+            },
+            'meter.requested' => function ($actor, Model $model): string {
+                return sprintf('%s requested a new meter (%s)', self::actorName($actor), self::modelId($model));
+            },
             'meter.activated' => function ($actor, Model $model): string {
                 return sprintf('%s activated meter %s', self::actorName($actor), self::modelId($model));
             },
@@ -239,6 +245,19 @@ class Audit
 
                 return sprintf('%s generated a token for meter %s (amount: %s)', self::actorName($actor), self::modelId($model), $amount);
             },
+            'token.generated_for_other' => function ($actor, Model $model, $request, array $context): string {
+                $amount = $context['amount'] ?? ($request ? $request->input('amount') : null) ?? '?';
+
+                return sprintf('%s generated a token for meter %s on behalf of a customer (amount: %s)', self::actorName($actor), self::modelId($model), $amount);
+            },
+            'token.fees_calculated' => function ($actor, Model $model, $request, array $context): string {
+                $amount = $context['amount'] ?? ($request ? $request->input('amount') : null) ?? '?';
+
+                return sprintf('%s calculated token fees for meter %s (amount: %s)', self::actorName($actor), self::modelId($model), $amount);
+            },
+            'token.viewed' => function ($actor, Model $model, $request, array $context): string {
+                return sprintf('%s viewed meter token %s', self::actorName($actor), self::modelId($model));
+            },
             'token.kct_generated' => function ($actor, Model $model): string {
                 return sprintf('%s generated a KCT token for meter %s', self::actorName($actor), self::modelId($model));
             },
@@ -246,6 +265,14 @@ class Audit
                 $amount = $context['amount'] ?? ($request ? $request->input('amount') : null) ?? '?';
 
                 return sprintf('%s generated an emergency token for meter %s (amount: %s)', self::actorName($actor), self::modelId($model), $amount);
+            },
+            'token.emergency_eligibility_checked' => function ($actor, Model $model): string {
+                return sprintf('%s checked emergency token eligibility for meter %s', self::actorName($actor), self::modelId($model));
+            },
+            'token.emergency_failed' => function ($actor, Model $model, $request, array $context): string {
+                $reason = $context['reason'] ?? ($request ? $request->input('reason') : null) ?? 'no reason given';
+
+                return sprintf('%s failed to generate an emergency token for meter %s (reason: %s)', self::actorName($actor), self::modelId($model), $reason);
             },
             'token.retried' => function ($actor, Model $model): string {
                 return sprintf('%s retried token generation for meter %s', self::actorName($actor), self::modelId($model));
@@ -462,6 +489,11 @@ class Audit
             },
             'access_token.deactivated' => function ($actor, Model $model): string {
                 return sprintf('%s deactivated access token %s', self::actorName($actor), self::modelId($model));
+            },
+            'access_token.viewed' => function ($actor, Model $model, $request, array $context): string {
+                $count = $context['count'] ?? '?';
+
+                return sprintf('%s viewed the access token list (%s token(s))', self::actorName($actor), $count);
             },
             'asset.created' => function ($actor, Model $model): string {
                 return sprintf('%s created asset %s', self::actorName($actor), self::modelId($model));

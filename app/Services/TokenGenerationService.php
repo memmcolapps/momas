@@ -27,7 +27,7 @@ class TokenGenerationService {
         $response = Http::withOptions([
             'verify' => false,
             'timeout' => 10,
-        ])->post('http://169.239.189.91:19071/tokenGen', $databody);
+        ])->post('http://safedc.memmserve.com:19071/tokenGen', $databody);
 
         $token = null;
         $status = null;

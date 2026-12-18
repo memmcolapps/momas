@@ -218,6 +218,13 @@ class EmergencyTokenService
                 'email' => $owner->email,
             ],
         ]);
+
+        Audit::action('token.emergency_generated', $meter, [
+            'amount' => $amount,
+            'emergency_ref' => $emergency_ref,
+            'tariff_id' => $tariff_id,
+            'estate_id' => $meter->estate_id,
+        ]);
     }
 
     private static function logFailure(
@@ -256,6 +263,14 @@ class EmergencyTokenService
             'reason' => $reason,
             'unpaid_debt' => $debtCheck['total_owed'] ?? null,
             'context' => $context,
+        ]);
+
+        Audit::action('token.emergency_failed', $meter, [
+            'amount' => $amount,
+            'tariff_id' => $tariff_id,
+            'reason' => $reason,
+            'context' => $context,
+            'estate_id' => $meter->estate_id,
         ]);
     }
 }

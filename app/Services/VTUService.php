@@ -12,6 +12,10 @@ use InvalidArgumentException;
 
 class VTUService
 {
+    protected const VERIFY_MAX_ATTEMPTS = 5;
+
+    protected const VERIFY_INITIAL_DELAY = 1;
+
     protected $apiKey;
     protected $baseUrl;
     protected $cable_services;
@@ -61,14 +65,6 @@ class VTUService
                 ? $request->get($url, $data)
                 : $request->{strtolower($method)}($url, $data);
 
-            if ($response->failed()) {
-                Log::error('VTU.ng API Error', [
-                    'endpoint' => $endpoint,
-                    'status' => $response->status(),
-                    'response' => $response->json() ?? $response->body(),
-                ]);
-            }
-
             return $response->json() ?? [
                 'status' => 'failed',
                 'message' => 'The provider returned an invalid response.',
@@ -100,17 +96,180 @@ class VTUService
         return $this->makeRequest('post', $endpoint, $data, $reference);
     }
 
+    /**
+     * Normalize a VTU.ng purchase response into a consistent status shape.
+     *
+     * The controller consumes ['status' => 'successful'|'pending'|'failed'],
+     * so provider errors become failures while in-flight transactions are
+     * reported as pending instead of being treated as refundable failures.
+     */
+    protected function classifyPurchaseResponse(array $response): array
+    {
+        $transaction = is_array($response['transaction'] ?? null) ? $response['transaction'] : null;
+        $transactionStatus = strtolower((string) ($transaction['status']['value'] ?? ''));
+        $isFinal = $transaction['status']['is_final'] ?? null;
+        $topStatus = strtolower((string) ($response['status'] ?? ''));
+
+        $failedStatuses = ['failed', 'cancelled', 'reversed'];
+        $pendingStatuses = ['processing', 'pending', 'initiated', 'queued', 'ongoing'];
+        $successStatuses = ['successful', 'success', 'completed', 'complete'];
+
+        $isError = isset($response['error'])
+            || in_array($topStatus, $failedStatuses, true)
+            || strtolower((string) ($response['code'] ?? '')) === 'error'
+            || !empty($response['failure_reason'])
+            || !empty($response['cancellation_reason'])
+            || ! empty($transaction['failure_reason'])
+            || ! empty($transaction['cancellation_reason'])
+            || in_array($transactionStatus, $failedStatuses, true);
+
+        if ($isError) {
+            Log::error('VTU.ng purchase failed', [
+                'response' => $response,
+            ]);
+
+            return [
+                'status' => 'failed',
+                'message' => $response['message']
+                    ?? $response['error']
+                    ?? $transaction['failure_reason']
+                    ?? 'Purchase failed',
+                'transaction' => $transaction,
+            ];
+        }
+
+        if (in_array($topStatus, $pendingStatuses, true)
+            || in_array($transactionStatus, $pendingStatuses, true)
+            || $isFinal === false) {
+            return [
+                'status' => 'pending',
+                'message' => $response['message'] ?? 'Your transaction is being processed.',
+                'transaction' => $transaction,
+            ];
+        }
+
+        if (in_array($topStatus, $successStatuses, true)
+            || in_array($transactionStatus, $successStatuses, true)
+            || $isFinal === true) {
+            return [
+                'status' => 'successful',
+                'message' => $response['message'] ?? 'Purchase successful',
+                'transaction' => $transaction,
+            ];
+        }
+
+        if ($transaction === null && $topStatus === '') {
+            Log::error('VTU.ng returned an unrecognized purchase response', [
+                'response' => $response,
+            ]);
+
+            return [
+                'status' => 'failed',
+                'message' => $response['message'] ?? 'The provider returned an invalid response.',
+                'transaction' => null,
+            ];
+        }
+
+        return [
+            'status' => 'pending',
+            'message' => $response['message'] ?? 'Your transaction is being processed.',
+            'transaction' => $transaction,
+        ];
+    }
+
+    /**
+     * Ask VTU.ng for the latest state of a transaction using the reference
+     * returned by the purchase endpoint (not the local transaction id).
+     */
+    protected function verifyTransaction(string $reference): array
+    {
+        $body = $this->makeRequest('get', 'transactions/' . rawurlencode($reference));
+
+        // Verify responses wrap the transaction inside "data".
+        if (isset($body['data']) && is_array($body['data'])) {
+            $body = [
+                'message' => $body['message'] ?? 'Transaction verification update.',
+                'transaction' => $body['data'],
+            ];
+        }
+
+        return $this->classifyPurchaseResponse($body);
+    }
+
+    /**
+     * Poll a pending purchase until it reaches a final state, backing off
+     * exponentially between attempts.
+     */
+    protected function pollVerification(string $reference): array
+    {
+        $delay = self::VERIFY_INITIAL_DELAY;
+        $result = [
+            'status' => 'pending',
+            'message' => 'Your transaction is being processed.',
+            'transaction' => null,
+        ];
+
+        for ($attempt = 1; $attempt <= self::VERIFY_MAX_ATTEMPTS; $attempt++) {
+            $result = $this->verifyTransaction($reference);
+
+            Log::info('VTU.ng verification poll', [
+                'reference' => $reference,
+                'attempt' => $attempt,
+                'status' => $result['status'],
+            ]);
+
+            if ($result['status'] !== 'pending') {
+                $retryable = $result['status'] === 'failed'
+                    && in_array($result['message'], [
+                        'Could not connect to provider',
+                        'The provider returned an invalid response.',
+                    ], true);
+
+                if (! $retryable) {
+                    return $result;
+                }
+            }
+
+            if ($attempt < self::VERIFY_MAX_ATTEMPTS) {
+                sleep($delay);
+                $delay *= 2;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Poll pending purchases using the provider reference and amount.
+     */
+    protected function finalizePurchase(array $result): array
+    {
+        if ($result['status'] !== 'pending') {
+            return $result;
+        }
+
+        $reference = $result['transaction']['reference'] ?? null;
+
+        if (! $reference) {
+            return $result;
+        }
+
+        return $this->pollVerification($reference);
+    }
+
     // --- AIRTIME (MTN, Glo, Airtel, T2mobile) ---
 
     public function purchaseAirtime($network, $phone, $amount, $reference)
     {
         $network = $this->resolveNetwork($network);
 
-        return $this->purchaseRequest('bills/airtime', [
+        $response = $this->purchaseRequest('bills/airtime', [
             'network' => $network,
             'phone' => $phone,
             'amount' => $amount,
         ], $reference);
+
+        return $this->finalizePurchase($this->classifyPurchaseResponse($response));
     }
 
     // --- DATA ---
@@ -121,11 +280,13 @@ class VTUService
 
         // VTU.ng prices data using the variation code; amount is deliberately
         // not sent because the provider takes the price from its live catalogue.
-        return $this->purchaseRequest('bills/data', [
+        $response = $this->purchaseRequest('bills/data', [
             'network' => $network,
             'phone' => $phone,
             'variation_code' => $dataCode,
         ], $reference);
+
+        return $this->finalizePurchase($this->classifyPurchaseResponse($response));
     }
 
     // --- CABLE TV (DStv, GOtv, StarTimes) ---
@@ -153,7 +314,9 @@ class VTUService
             $data['amount'] = $amount;
         }
 
-        return $this->purchaseRequest('bills/cable-tv', $data, $reference);
+        $response = $this->purchaseRequest('bills/cable-tv', $data, $reference);
+
+        return $this->finalizePurchase($this->classifyPurchaseResponse($response));
     }
 
     public function purchaseShowmax($phone, $bouquetCode, $amount, $reference)
