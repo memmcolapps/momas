@@ -28,6 +28,9 @@ class VatCalculator
         return $amount * (($vatPercentage/100) / ((100/100) + ($vatPercentage/100)));
     }
 
+    /**
+     * Cost of unit is the price after vat
+     */
     public function calculateCostOfUnit($params)
     {
         $amount = $this->parseAmount($params['amountText'] ?? '');

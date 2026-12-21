@@ -86,7 +86,7 @@ class Meter extends Model
 
     public function transformer()
     {
-        return $this->belongsTo(Transformer::class);
+        return $this->belongsTo(Transformer::class, 'TransformerID');
     }
 
     public function credit_token()
@@ -162,6 +162,30 @@ class Meter extends Model
     }
 
     /**
+     * Apply the transformer CT ratio to a calculated unit when the
+     * transformer multiplier is enabled.
+     *
+     * @param float|int|string $unit
+     * @return float
+     */
+    private function applyTransformerMultiplier($unit)
+    {
+        $transformer = $this->transformer;
+
+        if (! $transformer || ! filter_var($transformer->Multiplier, FILTER_VALIDATE_BOOLEAN)) {
+            return $unit;
+        }
+
+        $ctRatio = (float) $transformer->CTRatio;
+
+        if ($ctRatio <= 0) {
+            return $unit;
+        }
+
+        return $unit / $ctRatio;
+    }
+
+    /**
      * Calculate token values based on tariff and transaction amount.
      *
      * This method extracts the calculation logic for determining
@@ -171,10 +195,11 @@ class Meter extends Model
      * @param \App\Models\Transaction $trx The transaction object containing the amount
      * @param int|null $debtUserId Optional user ID for debt calculation (for "pay for others" flow)
      * @param int|null $debtEstateId Optional estate ID for debt calculation (for "pay for others" flow)
+     * @param self|null $tokenMeter Optional meter receiving the token (for transformer ratio in "pay for others" flow)
      * @return array Array of calculated values including service fees, charges, utility owed, and unit details
      * @throws \Exception When the amount is too small after deductions or unit is less than 0.1KWh
      */
-    public function calculateTokenValues(int $tariff_id, Transaction $trx, ?int $debtUserId = null, ?int $debtEstateId = null): array
+    public function calculateTokenValues(int $tariff_id, Transaction $trx, ?int $debtUserId = null, ?int $debtEstateId = null, ?self $tokenMeter = null): array
     {
         $tariffState = TarrifState::where('tariff_id', $tariff_id)->where('status', 2)->first();
         $tariffAmount = $tariffState->amount ?? 0;
@@ -244,6 +269,7 @@ class Meter extends Model
         $vatAmount = $calculator->calculateVatAmount($params);
         $vending_amount = $calculator->calculateCostOfUnit($params);
         $unit = $calculator->calculateTariffAmountPerKWatt($params);
+        $unit = ($tokenMeter ?? $this)->applyTransformerMultiplier($unit);
 
         if ($unit < 0.1) {
             throw new Exception('Kwh purchase cannot be less than 0.1KWh. Please increase the amount entered.');
@@ -355,6 +381,7 @@ class Meter extends Model
         $vatAmount = $calculator->calculateVatAmount($params);
         $vending_amount = $calculator->calculateCostOfUnit($params);
         $unit = $calculator->calculateTariffAmountPerKWatt($params);
+        $unit = $this->applyTransformerMultiplier($unit);
 
         if ($unit < 0.1) {
             throw new Exception('Kwh purchase cannot be less than 0.1KWh. Please increase the amount entered.');
@@ -432,6 +459,7 @@ class Meter extends Model
         $vatAmount = $calculator->calculateVatAmount($params);
         $vending_amount = $calculator->calculateCostOfUnit($params);
         $unit = $calculator->calculateTariffAmountPerKWatt($params);
+        $unit = $this->applyTransformerMultiplier($unit);
 
         if ($unit < 0.1) {
             throw new Exception('Kwh purchase cannot be less than 0.1KWh. Please increase the amount entered.');
@@ -520,9 +548,10 @@ class Meter extends Model
                 // For "pay for others", use the receiver's user/estate for debt calculation
                 $debtUserId = $other_meter ? $other_meter->user_id : null;
                 $debtEstateId = $other_meter ? $other_meter->estate_id : null;
+                $meter = $other_meter ?? $this;
 
                 try {
-                    $calculatedValues = $this->calculateTokenValues($tariff_id, $trx, $debtUserId, $debtEstateId);
+                    $calculatedValues = $this->calculateTokenValues($tariff_id, $trx, $debtUserId, $debtEstateId, $meter);
                 } catch (Exception $e) {
                     $shouldRefund = true;
                     throw $e;
@@ -546,8 +575,6 @@ class Meter extends Model
 
                 $service = $other_meter ? "CREDIT TOKEN PURCHASE(OTHERS)" : "CREDIT TOKEN PURCHASE";
                 $service_type = $other_meter ? ServiceTypeConstants::CREDIT_TOKEN_OTHERS : ServiceTypeConstants::CREDIT_TOKEN;
-
-                $meter = $other_meter ?? $this;
 
 
                 if (! $meter->isActive() || ($receiver_meterNo && ! $this->isActive())) {
