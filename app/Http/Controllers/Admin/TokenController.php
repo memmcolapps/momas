@@ -6551,6 +6551,26 @@ class TokenController extends Controller
         return (float) $request->amount;
     }
 
+    /**
+     * Clear Tamper and KCT are charges flat fee since they carry no energy charge
+     */
+    private function isFixedFeeTokenType(string $tokenType): bool
+    {
+        return in_array($tokenType, [TokenLedger::TYPE_TAMPER_TOKEN, TokenLedger::TYPE_KCT_TOKEN], true);
+    }
+
+    private function postpaidPreviewValues(Meter $meter, int $tariffId, float $amount, string $tokenType): array
+    {
+        if($this->isFixedFeeTokenType($tokenType)){
+            return array_fill_keys([
+                'tariffAmount', 'vat', 'vatAmount', 'vendingAmount', 'unit',
+                'utilityOwed', 'arrearsOwed', 'serviceFee', 'estateFee', 'fixedCharge',
+            ], 0);
+        }
+
+        return $meter->calculateTokenValuesByAmount($tariffId, (int) $amount, null, false);
+    }
+
     public function postpaid_validate_meter(Request $request)
     {
         Logger::info('postpaid_validate_meter called', [
@@ -6587,7 +6607,9 @@ class TokenController extends Controller
                 Meter::where('MeterNo', $request->meterNo)->update(['user_id' => $user->id]);
             }
 
-            backfill_utility_payments($user->id, $estate_id);
+            if(!$this->isFixedFeeTokenType($tokenType)){
+                backfill_utility_payments($user->id, $estate_id);
+            }
 
             if (in_array($tokenType, [TokenLedger::TYPE_CREDIT_TOKEN, TokenLedger::TYPE_CLEAR_CREDIT_TOKEN], true) && $postpaidAmount < $momas_min_vend) {
                 return back()->with('error', 'Amount can not be less than NGN ' . $momas_min_vend);
@@ -6605,7 +6627,11 @@ class TokenController extends Controller
                 return back()->with('error', 'NeedKCT is not activated for meter');
             }
 
-            $calculatedValues = $meter->calculateTokenValuesByAmount($request->tariff_id, (int) $postpaidAmount, null, false);
+            try{
+                $calculatedValues = $this->postpaidPreviewValues($meter, (int) $request->tariff_id, $postpaidAmount, $tokenType);
+            } catch(\Exception $e){
+                return redirect('/admin/postpaid-token')->with('error', $e->getMessage());
+            }
 
             $data['vatAmount'] = $calculatedValues['vatAmount'];
             $data['costOfUnit'] = $calculatedValues['vendingAmount'];
@@ -6625,6 +6651,7 @@ class TokenController extends Controller
             $data['estateFee'] = $calculatedValues['estateFee'];
             $data['fixedCharge'] = $calculatedValues['fixedCharge'];
             $data['token_type'] = $tokenType;
+            $data['is_fixed_fee'] = $this->isFixedFeeTokenType($tokenType);
             $data['token_type_label'] = $this->postpaidTokenTypes()[$tokenType];
 
             $tariff = Tariff::find($request->tariff_id);
@@ -6669,7 +6696,9 @@ class TokenController extends Controller
                 return back()->with('error', 'Meter has not been attached to any customer');
             }
 
-            backfill_utility_payments($user->id, $estate_id);
+            if(!$this->isFixedFeeTokenType($tokenType)){
+                backfill_utility_payments($user->id, $estate_id);
+            }
 
             $estate = Estate::where('id', $estate_id)->first();
             if (!LedgerService::estateSupportsPostpaid($estate)) {
@@ -6683,7 +6712,11 @@ class TokenController extends Controller
                 return back()->with('error', 'NeedKCT is not activated for meter');
             }
 
-            $calculatedValues = $meter->calculateTokenValuesByAmount($request->tariff_id, (int) $postpaidAmount, null, false);
+            try{
+                $calculatedValues = $this->postpaidPreviewValues($meter, (int) $request->tariff_id, $postpaidAmount, $tokenType);
+            }catch(\Exception $e){
+                return redirect('/admin/postpaid-token')->with('error', $e->getMessage());
+            }
 
             $data['vatAmount'] = $calculatedValues['vatAmount'];
             $data['costOfUnit'] = $calculatedValues['vendingAmount'];
@@ -6703,6 +6736,7 @@ class TokenController extends Controller
             $data['estateFee'] = $calculatedValues['estateFee'];
             $data['fixedCharge'] = $calculatedValues['fixedCharge'];
             $data['token_type'] = $tokenType;
+            $data['is_fixed_fee'] = $this->isFixedFeeTokenType($tokenType);
             $data['token_type_label'] = $this->postpaidTokenTypes()[$tokenType];
 
             $tariff = Tariff::find($request->tariff_id);

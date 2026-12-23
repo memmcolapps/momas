@@ -105,7 +105,7 @@
                                                                            required>
                                                                 </div>
 
-
+                                                                @unless ($is_fixed_fee)
                                                                 <div>
                                                                     <label class="my-2">Tarrif Amount</label>
                                                                     <input type="number" disabled
@@ -114,7 +114,7 @@
                                                                            name="tarrif_amount"
                                                                            required>
                                                                 </div>
-
+                                                                @endunless
 
                                                                 <div>
                                                                     <label class="my-2">Amount</label>
@@ -172,7 +172,7 @@
                                                                         <hr>
 
                                                                         <div class="row">
-
+                                                                            @unless ($is_fixed_fee)
                                                                             <div class="col-xl-4 my-2 col-sm-12">
                                                                                 <label class="my-2">Unit</label>
                                                                                 @php
@@ -216,6 +216,7 @@
                                                                                  <h6 class="text-danger">- {{number_format($arrears_owed, 2)}}</h6>
                                                                              </div>
                                                                              @endif
+                                                                            @endunless
 
                                                                              <input required name="vat" value="{{$vat}}"
                                                                                     hidden="">
@@ -455,7 +456,7 @@
                                                                            required>
                                                                 </div>
 
-
+                                                                @unless ($is_fixed_fee)
                                                                 <div>
                                                                     <label class="my-2">Tarrif Amount</label>
                                                                     <input type="number" disabled
@@ -464,7 +465,7 @@
                                                                            name="tarrif_amount"
                                                                            required>
                                                                 </div>
-
+                                                                @endunless
 
                                                                 <div>
                                                                     <label class="my-2">Amount</label>
@@ -523,6 +524,7 @@
 
                                                                         <div class="row">
 
+                                                                        @unless ($is_fixed_fee)
                                                                             <div class="col-xl-4 my-2 col-sm-12">
                                                                                 <label class="my-2">Unit</label>
                                                                                 @php
@@ -566,6 +568,7 @@
                                                                                  <h6 class="text-danger">- {{number_format($arrears_owed, 2)}}</h6>
                                                                              </div>
                                                                              @endif
+                                                                        @endunless
 
                                                                              <input required name="vat" value="{{$vat}}"
                                                                                     hidden="">
