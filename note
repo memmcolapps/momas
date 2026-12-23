@@ -52,7 +52,3 @@ $feature = Feature::find(1);
                 elseif(Auth::user()->role == 3)
                 elseif(Auth::user()->role == 4)
                 elseif(Auth::user()->role == 5)
-
-
-
-
