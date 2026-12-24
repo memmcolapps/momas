@@ -1118,7 +1118,6 @@ class Meter extends Model
                 ],
                 [
                     'amount'         => $amount,
-                    'amount_charged' => $amount,
                     'vat'            => 0,
                     'estate_id'      => $this->estate_id,
                     'estate_name'    => $user->estate_name,
