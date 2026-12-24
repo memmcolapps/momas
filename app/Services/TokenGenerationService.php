@@ -134,6 +134,8 @@ class TokenGenerationService {
         ])->post('http://169.239.189.91:19071/msetokenGen', $databody);
 
         if (!$response->successful()) {
+            self::logVendingFailure('Clear Tamper', $meter->meterNo, $response);
+
             return [
                 'success' => false,
                 'data' => [],
@@ -146,6 +148,8 @@ class TokenGenerationService {
         $status = $data['code'] ?? null;
 
         if ($status !== 'SUCCESS') {
+            self::logVendingFailure('Clear Tamper', $meter->meterNo, $response);
+
             return [
                 'success' => false,
                 'data' => [],
@@ -207,6 +211,8 @@ class TokenGenerationService {
         ])->post('http://169.239.189.91:19071/kcttokenGen', $kctdatabody);
 
         if (!$kct_response->successful()) {
+            self::logVendingFailure('KCT', $meter->meterNo, $kct_response);
+
             return [
                 'success' => false,
                 'data' => [],
@@ -219,6 +225,8 @@ class TokenGenerationService {
         $status_code = $kct_data['code'] ?? null;
 
         if ($status_code !== 'SUCCESS') {
+            self::logVendingFailure('KCT', $meter->meterNo, $kct_response);
+
             return [
                 'success' => false,
                 'data' => [],
@@ -268,6 +276,8 @@ class TokenGenerationService {
         ])->post('http://169.239.189.91:19071/msetokenGen', $databody);
 
         if (!$response->successful()) {
+            self::logVendingFailure('Clear Credit', $meter->meterNo, $response);
+
             return [
                 'success' => false,
                 'data' => [],
@@ -280,6 +290,8 @@ class TokenGenerationService {
         $status = $data['code'] ?? null;
 
         if ($status !== 'SUCCESS') {
+            self::logVendingFailure('Clear Credit', $meter->meterNo, $response);
+
             return [
                 'success' => false,
                 'data' => [],
@@ -303,5 +315,17 @@ class TokenGenerationService {
                 'token' => $token
             ],
         ];
+    }
+
+    /**
+     * Log the vending server's reply when it does not issue a token
+     */
+    private static function logVendingFailure(string $tokenType, $meterNo, $response): void
+    {
+        Logger::error("Vending server refused {$tokenType} token", [
+            'meterNo' => $meterNo,
+            'http_status' => $response->status(),
+            'reply' => mb_substr($response->body(), 0, 1000),
+        ]);
     }
 }
