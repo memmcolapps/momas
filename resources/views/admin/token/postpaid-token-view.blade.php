@@ -122,20 +122,11 @@
                                                                 applyPostpaidTokenAmount();
 
                                                                 function applyPostpaidTokenAmount() {
-                                                                    var tokenType = $('#token_type').val();
-                                                                    var fixedAmount = null;
-
-                                                                    if (tokenType === 'tamper_token') {
-                                                                        fixedAmount = '{{ $clear_tamper_fee ?? 0 }}';
-                                                                    } else if (tokenType === 'kct_token') {
-                                                                        fixedAmount = '{{ $kct_fee ?? 0 }}';
+                                                                    var noAmount = ['tamper_token', 'kct_token', 'clear_credit_token'].includes($('#token_type').val());
+                                                                    if (noAmount) {
+                                                                        $('#postpaid_amount').val('');
                                                                     }
-
-                                                                    if (fixedAmount !== null) {
-                                                                        $('#postpaid_amount').val(fixedAmount).prop('readonly', true);
-                                                                    } else {
-                                                                        $('#postpaid_amount').prop('readonly', false);
-                                                                    }
+                                                                    $('#postpaid_amount').prop('disabled', noAmount);
                                                                 }
 
                                                                 $('#estate_id, #meterNo').on('change input', function () {
@@ -447,20 +438,11 @@
                                                                 applyPostpaidTokenAmount();
 
                                                                 function applyPostpaidTokenAmount() {
-                                                                    var tokenType = $('#token_type').val();
-                                                                    var fixedAmount = null;
-
-                                                                    if (tokenType === 'tamper_token') {
-                                                                        fixedAmount = '{{ $clear_tamper_fee ?? 0 }}';
-                                                                    } else if (tokenType === 'kct_token') {
-                                                                        fixedAmount = '{{ $kct_fee ?? 0 }}';
+                                                                    var noAmount = ['tamper_token', 'kct_token', 'clear_credit_token'].includes($('#token_type').val());
+                                                                    if (noAmount) {
+                                                                        $('#postpaid_amount').val('');
                                                                     }
-
-                                                                    if (fixedAmount !== null) {
-                                                                        $('#postpaid_amount').val(fixedAmount).prop('readonly', true);
-                                                                    } else {
-                                                                        $('#postpaid_amount').prop('readonly', false);
-                                                                    }
+                                                                    $('#postpaid_amount').prop('disabled', noAmount);
                                                                 }
 
                                                                 $('#estate_id, #meterNo').on('change input', function () {

@@ -114,7 +114,6 @@
                                                                            name="tarrif_amount"
                                                                            required>
                                                                 </div>
-                                                                @endunless
 
                                                                 <div>
                                                                     <label class="my-2">Amount</label>
@@ -122,6 +121,7 @@
                                                                            class="form-control mb-3" name="amount"
                                                                            required>
                                                                 </div>
+                                                                @endunless
 
 
                                                             </div>
@@ -465,7 +465,6 @@
                                                                            name="tarrif_amount"
                                                                            required>
                                                                 </div>
-                                                                @endunless
 
                                                                 <div>
                                                                     <label class="my-2">Amount</label>
@@ -473,6 +472,7 @@
                                                                            class="form-control mb-3" name="amount"
                                                                            required>
                                                                 </div>
+                                                                @endunless
 
 
                                                             </div>

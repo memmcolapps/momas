@@ -6451,9 +6451,6 @@ class TokenController extends Controller
 
     public function postpaid_token_index()
     {
-        $setting = Setting::where('id', 1)->first();
-        $data['clear_tamper_fee'] = $setting->clear_tamper_fee ?? 0;
-        $data['kct_fee'] = $setting->kct_fee ?? 0;
         $data['token_types'] = $this->postpaidTokenTypes();
 
         if (Auth::user()->role == 0) {
@@ -6491,9 +6488,6 @@ class TokenController extends Controller
     public function search_postpaid_token(Request $request)
     {
         $search = $request->search;
-        $setting = Setting::where('id', 1)->first();
-        $data['clear_tamper_fee'] = $setting->clear_tamper_fee ?? 0;
-        $data['kct_fee'] = $setting->kct_fee ?? 0;
         $data['token_types'] = $this->postpaidTokenTypes();
 
         if (Auth::user()->role == 0) {
@@ -6540,23 +6534,28 @@ class TokenController extends Controller
 
     private function resolvePostpaidTokenAmount(Request $request, string $tokenType): float
     {
-        if ($tokenType === TokenLedger::TYPE_TAMPER_TOKEN) {
-            return (float) (Setting::where('id', 1)->value('clear_tamper_fee') ?? 0);
-        }
+       if($this->isFixedFeeTokenType($tokenType)){
+            $estate = Estate::find(Meter::where('meterNo', $request->meterNo)->value('estate_id'));
 
-        if ($tokenType === TokenLedger::TYPE_KCT_TOKEN) {
-            return (float) (Setting::where('id', 1)->value('kct_fee') ?? 0);
-        }
+            if(!$estate || $estate->transaction_fee_type !== \App\Constants\TransactionFeeType::FLAT){
+                return 0.0;
+            }
 
-        return (float) $request->amount;
+            return (float) $estate->transaction_fee;
+       }
+       return (float) $request->amount;
     }
 
     /**
-     * Clear Tamper and KCT are charges flat fee since they carry no energy charge
+     * These tokens carry no energy: the only charge is the estate's transaction fee
      */
     private function isFixedFeeTokenType(string $tokenType): bool
     {
-        return in_array($tokenType, [TokenLedger::TYPE_TAMPER_TOKEN, TokenLedger::TYPE_KCT_TOKEN], true);
+        return in_array($tokenType, [
+            TokenLedger::TYPE_TAMPER_TOKEN,
+            TokenLedger::TYPE_KCT_TOKEN,
+            TokenLedger::TYPE_CLEAR_CREDIT_TOKEN
+        ], true);
     }
 
     private function postpaidPreviewValues(Meter $meter, int $tariffId, float $amount, string $tokenType): array
@@ -6586,7 +6585,7 @@ class TokenController extends Controller
 
         $postpaidAmount = $this->resolvePostpaidTokenAmount($request, $tokenType);
 
-        if (in_array($tokenType, [TokenLedger::TYPE_TAMPER_TOKEN, TokenLedger::TYPE_KCT_TOKEN], true) && $postpaidAmount <= 0) {
+        if ($this->isFixedFeeTokenType($tokenType) && $postpaidAmount <= 0) {
             return back()->with('error', 'The selected token fee has not been configured');
         }
 
@@ -6611,7 +6610,7 @@ class TokenController extends Controller
                 backfill_utility_payments($user->id, $estate_id);
             }
 
-            if (in_array($tokenType, [TokenLedger::TYPE_CREDIT_TOKEN, TokenLedger::TYPE_CLEAR_CREDIT_TOKEN], true) && $postpaidAmount < $momas_min_vend) {
+            if (!$this->isFixedFeeTokenType($tokenType) && $postpaidAmount < $momas_min_vend) {
                 return back()->with('error', 'Amount can not be less than NGN ' . $momas_min_vend);
             }
 
@@ -6688,7 +6687,7 @@ class TokenController extends Controller
                 return back()->with('error', 'Meter does not belong to estate selected');
             }
 
-            if (in_array($tokenType, [TokenLedger::TYPE_CREDIT_TOKEN, TokenLedger::TYPE_CLEAR_CREDIT_TOKEN], true) && $postpaidAmount < $momas_min_vend) {
+            if (!$this->isFixedFeeTokenType($tokenType) && $postpaidAmount < $momas_min_vend) {
                 return back()->with('error', 'Amount can not be less than NGN ' . $momas_min_vend);
             }
 
